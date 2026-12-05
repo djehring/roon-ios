@@ -390,9 +390,14 @@ struct CameraSearchView: View {
         Button("Done") { hintFocused = false }
       }
     }
-    .sheet(isPresented: $showCamera) {
-      CameraPicker { data in
-        applyPickedImage(data)
+    .fullScreenCover(isPresented: $showCamera) {
+      Group {
+        if CoverCameraViewController.camera != nil {
+          CoverCameraCapture { data in applyPickedImage(data) }
+        } else {
+          // No camera, as in the Simulator: fall back to the photo library.
+          CameraPicker { data in applyPickedImage(data) }
+        }
       }
       .ignoresSafeArea()
     }
@@ -791,6 +796,228 @@ private struct StoryMarkdown: View {
       line = String(line.dropFirst(2).dropLast(2))
     }
     return line
+  }
+}
+
+/// Takes a cover photo with AVFoundation rather than `UIImagePickerController`.
+///
+/// The system picker tags each photo from the device's portrait orientation.
+/// On the unfolded iPhone Duo that is not the camera's orientation, so covers
+/// came back sideways or upside down. `RotationCoordinator` reports, for this
+/// camera, the rotation that keeps the horizon level however the device is
+/// held or folded, and the preview and the photo both follow it.
+private struct CoverCameraCapture: UIViewControllerRepresentable {
+  var onImage: (Data) -> Void
+  @Environment(\.dismiss) private var dismiss
+
+  func makeUIViewController(context: Context) -> CoverCameraViewController {
+    CoverCameraViewController(onImage: onImage, onClose: { dismiss() })
+  }
+
+  func updateUIViewController(_ uiViewController: CoverCameraViewController, context: Context) {}
+}
+
+final class CoverCameraViewController: UIViewController {
+  static var camera: AVCaptureDevice? {
+    AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+  }
+
+  private let onImage: (Data) -> Void
+  private let onClose: () -> Void
+  private let session = AVCaptureSession()
+  private let photoOutput = AVCapturePhotoOutput()
+  private let sessionQueue = DispatchQueue(label: "cover-camera.session")
+  private lazy var previewLayer = AVCaptureVideoPreviewLayer(session: session)
+  private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
+  private var previewRotationObservation: NSKeyValueObservation?
+  private var inFlightCapture: CoverPhotoCaptureDelegate?
+  private let shutter = UIButton(type: .custom)
+  private let message = UILabel()
+
+  init(onImage: @escaping (Data) -> Void, onClose: @escaping () -> Void) {
+    self.onImage = onImage
+    self.onClose = onClose
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .black
+    previewLayer.videoGravity = .resizeAspectFill
+    view.layer.addSublayer(previewLayer)
+    buildControls()
+
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      configureSession()
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .video) { granted in
+        DispatchQueue.main.async {
+          granted ? self.configureSession() : self.showMessage(Self.deniedMessage)
+        }
+      }
+    default:
+      showMessage(Self.deniedMessage)
+    }
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    previewLayer.frame = view.bounds
+  }
+
+  override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    let session = session
+    sessionQueue.async { session.stopRunning() }
+  }
+
+  private static let deniedMessage =
+    "Camera access is off. Allow House Remote to use the camera in Settings, or choose a photo from your library."
+
+  private func buildControls() {
+    shutter.backgroundColor = .white
+    shutter.layer.cornerRadius = 36
+    shutter.layer.borderColor = UIColor.white.withAlphaComponent(0.5).cgColor
+    shutter.layer.borderWidth = 6
+    shutter.isEnabled = false
+    shutter.accessibilityLabel = "Take photo"
+    shutter.addAction(UIAction { [weak self] _ in self?.capture() }, for: .primaryActionTriggered)
+
+    var cancelConfiguration = UIButton.Configuration.plain()
+    cancelConfiguration.title = "Cancel"
+    cancelConfiguration.baseForegroundColor = .white
+    let cancel = UIButton(configuration: cancelConfiguration)
+    cancel.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .primaryActionTriggered)
+
+    message.textColor = .white
+    message.textAlignment = .center
+    message.numberOfLines = 0
+    message.font = .preferredFont(forTextStyle: .body)
+    message.adjustsFontForContentSizeCategory = true
+    message.isHidden = true
+
+    for control in [shutter, cancel, message] as [UIView] {
+      control.translatesAutoresizingMaskIntoConstraints = false
+      view.addSubview(control)
+    }
+    let guide = view.safeAreaLayoutGuide
+    NSLayoutConstraint.activate([
+      shutter.widthAnchor.constraint(equalToConstant: 72),
+      shutter.heightAnchor.constraint(equalToConstant: 72),
+      shutter.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+      shutter.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -24),
+      cancel.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 16),
+      cancel.centerYAnchor.constraint(equalTo: shutter.centerYAnchor),
+      message.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
+      message.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 32),
+      message.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -32),
+    ])
+  }
+
+  private func showMessage(_ text: String) {
+    message.text = text
+    message.isHidden = false
+    shutter.isEnabled = false
+  }
+
+  private func configureSession() {
+    guard let camera = Self.camera, let input = try? AVCaptureDeviceInput(device: camera) else {
+      showMessage("The camera isn’t available. Choose a photo from your library instead.")
+      return
+    }
+    let session = session
+    let photoOutput = photoOutput
+    sessionQueue.async {
+      session.beginConfiguration()
+      session.sessionPreset = .photo
+      if session.canAddInput(input) { session.addInput(input) }
+      if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
+      session.commitConfiguration()
+      DispatchQueue.main.async {
+        self.followHorizon(of: camera)
+        self.shutter.isEnabled = true
+      }
+      session.startRunning()
+    }
+  }
+
+  /// Keeps the preview level as the device turns or unfolds. The capture angle
+  /// is read when the shutter is pressed.
+  private func followHorizon(of camera: AVCaptureDevice) {
+    let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: previewLayer)
+    rotationCoordinator = coordinator
+    previewLayer.connection?.videoRotationAngle = coordinator.videoRotationAngleForHorizonLevelPreview
+    previewRotationObservation = coordinator.observe(
+      \.videoRotationAngleForHorizonLevelPreview, options: [.new]
+    ) { [weak self] coordinator, _ in
+      let angle = coordinator.videoRotationAngleForHorizonLevelPreview
+      DispatchQueue.main.async {
+        self?.previewLayer.connection?.videoRotationAngle = angle
+      }
+    }
+  }
+
+  private func capture() {
+    guard let coordinator = rotationCoordinator, inFlightCapture == nil else { return }
+    shutter.isEnabled = false
+    let angle = coordinator.videoRotationAngleForHorizonLevelCapture
+    let delegate = CoverPhotoCaptureDelegate { [weak self] data in
+      DispatchQueue.main.async { self?.finishCapture(data) }
+    }
+    inFlightCapture = delegate
+    let photoOutput = photoOutput
+    sessionQueue.async {
+      if let connection = photoOutput.connection(with: .video),
+         connection.isVideoRotationAngleSupported(angle) {
+        connection.videoRotationAngle = angle
+      }
+      let settings = photoOutput.availablePhotoCodecTypes.contains(.jpeg)
+        ? AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+        : AVCapturePhotoSettings()
+      photoOutput.capturePhoto(with: settings, delegate: delegate)
+    }
+  }
+
+  private func finishCapture(_ data: Data?) {
+    inFlightCapture = nil
+    guard let data, let image = UIImage(data: data), let upright = Self.uprightJPEG(image) else {
+      showMessage("The photo couldn’t be saved. Try again.")
+      shutter.isEnabled = true
+      return
+    }
+    onImage(upright)
+    onClose()
+  }
+
+  /// Draws the photo upright so its pixels, not only its orientation tag, face
+  /// the right way for the bridge.
+  static func uprightJPEG(_ image: UIImage) -> Data? {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: image.size))
+    }
+    return upright.jpegData(compressionQuality: 0.8)
+  }
+}
+
+private final class CoverPhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
+  private let completion: (Data?) -> Void
+
+  init(completion: @escaping (Data?) -> Void) {
+    self.completion = completion
+  }
+
+  func photoOutput(
+    _ output: AVCapturePhotoOutput,
+    didFinishProcessingPhoto photo: AVCapturePhoto,
+    error: Error?
+  ) {
+    completion(error == nil ? photo.fileDataRepresentation() : nil)
   }
 }
 
