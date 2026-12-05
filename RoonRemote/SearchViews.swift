@@ -413,8 +413,18 @@ struct CameraSearchView: View {
         ZStack {
           RoundedRectangle(cornerRadius: 18, style: .continuous)
             .fill(Palette.surface)
-          if let pickedImage {
-            CoverArt(title: "cover", image: pickedImage, corner: 14)
+          if let pickedImage, let photo = UIImage(data: pickedImage) {
+            // Fit, not fill: a camera photo is rarely square, and filling
+            // spills it past the panel. Fitting also shows the whole frame
+            // the recognizer will read.
+            Image(uiImage: photo)
+              .resizable()
+              .scaledToFit()
+              .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+              .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                  .stroke(Palette.hairline, lineWidth: 1)
+              }
               .padding(28)
           } else {
             VStack(spacing: 12) {
