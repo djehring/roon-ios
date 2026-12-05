@@ -280,7 +280,7 @@ struct HistoryMusicView: View {
       if let page {
         if page.canImport {
           Section {
-            ForEach(["Play Now", "Play Next", "Queue"], id: \.self) { action in
+            ForEach(playbackActions(page), id: \.self) { action in
               Button(action) { store.playHistory(path: page.path, action: action) }
                 .disabled(store.selectedZoneId.isEmpty)
                 .accessibilityIdentifier("history-\(action)")
@@ -304,6 +304,11 @@ struct HistoryMusicView: View {
     .toolbar(.hidden, for: .navigationBar)
     #endif
     .task(id: path) { await load() }
+  }
+
+  /// A track on an album can also play the rest of that album after it.
+  private func playbackActions(_ page: CinemaMusicPage) -> [String] {
+    page.playsFromHere == true ? ["Play Now", "Play From Here", "Play Next", "Queue"] : ["Play Now", "Play Next", "Queue"]
   }
 
   private func load() async {

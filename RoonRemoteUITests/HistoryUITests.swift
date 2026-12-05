@@ -25,9 +25,24 @@ final class HistoryUITests: XCTestCase {
     app.buttons["history-track-demo-history-0"].tap()
     XCTAssertTrue(app.buttons["history-Queue"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["history-choice-0"].exists)
+    // A track found on its own, not through its album, has no album to continue.
+    XCTAssertFalse(app.buttons["history-Play From Here"].exists)
     app.buttons["history-Queue"].tap()
     XCTAssertTrue(app.staticTexts["Queue updated"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.navigationBars["So What"].exists)
+  }
+  @MainActor func testAlbumTrackPlaysFromHere() {
+    let app = openHistory()
+    app.buttons["history-album-demo-history-0"].tap()
+    let track = app.staticTexts["Freddie Freeloader"].firstMatch
+    XCTAssertTrue(track.waitForExistence(timeout: 5))
+    track.tap()
+    let fromHere = app.buttons["history-Play From Here"]
+    XCTAssertTrue(fromHere.waitForExistence(timeout: 5))
+    let screenshot = XCTAttachment(screenshot: app.screenshot())
+    screenshot.name = "Play from here on an album track"; screenshot.lifetime = .keepAlways; add(screenshot)
+    fromHere.tap()
+    XCTAssertTrue(app.staticTexts["Playback started"].waitForExistence(timeout: 5))
   }
   @MainActor func testSingleAlbumOpensDirectlyAndBackReturnsToHistory() {
     let app = openHistory()
