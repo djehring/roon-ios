@@ -19,7 +19,7 @@ struct RegularNowPlayingView: View {
           // The header rides in the navigation bar rather than in a row of its
           // own beneath it. That row would start below the sidebar button and
           // push the whole page down; in the bar, the room selector sits beside
-          // that button and Volume and Queue take the trailing edge, which the
+          // that button and Queue takes the trailing edge, which the
           // iPhone Duo moves into its side strip in landscape.
           content(mode: mode, size: geometry.size)
             .toolbar { barControls }
@@ -137,10 +137,7 @@ struct RegularNowPlayingView: View {
       .roomPickerPopover(store: store)
       .accessibilityLabel("Room, \(store.selectedZone.name)")
     }
-    ToolbarItemGroup(placement: .topBarTrailing) {
-      Button("Volume", systemImage: "speaker.wave.2.fill") {
-        store.showVolume = true
-      }
+    ToolbarItem(placement: .topBarTrailing) {
       Button("Queue", systemImage: "list.bullet") {
         store.showQueue.toggle()
       }
@@ -167,9 +164,6 @@ struct RegularNowPlayingView: View {
 
       Spacer()
 
-      roundHeaderButton(label: "Volume", symbol: "speaker.wave.2.fill") {
-        store.showVolume = true
-      }
       roundHeaderButton(label: "Queue", symbol: "list.bullet") {
         store.showQueue.toggle()
       }
