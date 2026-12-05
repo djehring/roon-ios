@@ -37,6 +37,8 @@ struct CinemaMusicPage: Decodable {
   var kind: String
   var path: CinemaMusicPath
   var items: [CinemaMusicItem]
+  /// Set by the bridge for a track listed on an album. Older bridges omit it.
+  var playsFromHere: Bool? = nil
   var canImport: Bool { ["album", "playlist", "track"].contains(kind) }
 }
 

@@ -38,7 +38,8 @@ import Foundation
       items: album ? entries.prefix(3).enumerated().map { index, entry in
         var child = path; child.steps.append(.init(title: entry.title, index: index))
         return CinemaMusicItem(title: entry.title, subtitle: entry.artist, kind: "track", path: child)
-      } : [])
+      } : [],
+      playsFromHere: !album && path.steps.first?.title == "Kind of Blue" ? true : nil)
   }
 }
 #endif
