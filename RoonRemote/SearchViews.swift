@@ -12,12 +12,7 @@ struct SearchTabView: View {
     @Bindable var store = store
     NavigationStack {
       VStack(spacing: 0) {
-        Picker("Search", selection: $store.searchSegment) {
-          Text("AI").tag(SearchSegment.ai)
-          Text("Camera").tag(SearchSegment.camera)
-        }
-        .pickerStyle(.segmented)
-        .padding(16)
+        SearchSegmentPicker(selection: $store.searchSegment)
         Group {
           switch store.searchSegment {
           case .ai: AISearchView()
@@ -28,6 +23,23 @@ struct SearchTabView: View {
       .background(Palette.background)
       .navigationTitle("Search")
     }
+  }
+}
+
+/// Switches Search between AI and the cover camera (photo search). Both
+/// layouts show it, so photo search stays one tap from AI Search on the iPhone
+/// and on the unfolded iPhone Duo or iPad, where the sidebar is often hidden.
+struct SearchSegmentPicker: View {
+  @Binding var selection: SearchSegment
+
+  var body: some View {
+    Picker("Search", selection: $selection) {
+      Text("AI").tag(SearchSegment.ai)
+      Text("Camera").tag(SearchSegment.camera)
+    }
+    .pickerStyle(.segmented)
+    .padding(16)
+    .accessibilityIdentifier("search-segment")
   }
 }
 
