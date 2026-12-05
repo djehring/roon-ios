@@ -193,14 +193,19 @@ struct RegularRootView: View {
         )
         .id(entry.id)
       }
-    case .search(.ai):
-      AISearchView(regularWidth: true)
-        .background(Palette.background)
-        .navigationTitle("AI Search")
-    case .search(.camera):
-      CameraSearchView(regularWidth: true)
-        .background(Palette.background)
-        .navigationTitle("Cover Camera")
+    case let .search(segment):
+      VStack(spacing: 0) {
+        SearchSegmentPicker(selection: Binding(
+          get: { segment },
+          set: { selection = .search($0) }
+        ))
+        switch segment {
+        case .ai: AISearchView(regularWidth: true)
+        case .camera: CameraSearchView(regularWidth: true)
+        }
+      }
+      .background(Palette.background)
+      .navigationTitle(segment == .ai ? "AI Search" : "Cover Camera")
     case .settings:
       SettingsList()
     case .none:
