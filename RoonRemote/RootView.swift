@@ -101,6 +101,9 @@ struct StripControls: ToolbarContent {
 
   var body: some ToolbarContent {
     ToolbarItemGroup(placement: .topBarTrailing) {
+      Button("Volume", systemImage: "speaker.wave.2.fill") {
+        store.showVolume = true
+      }
       ForEach(StripControls.destinations, id: \.self) { tab in
         Button(tab.title, systemImage: tab.symbol) {
           store.selectedTab = tab
