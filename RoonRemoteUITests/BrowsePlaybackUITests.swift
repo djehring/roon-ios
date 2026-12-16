@@ -1,6 +1,46 @@
 import XCTest
 
 final class BrowsePlaybackUITests: XCTestCase {
+  @MainActor func testCompactLibraryCards() throws {
+    let app = XCUIApplication()
+    app.launchArguments = ["-roon-demo-store"]
+    app.launch()
+    let library = app.tabBars.buttons["Library"]
+    try XCTSkipUnless(library.waitForExistence(timeout: 5), "Compact layout only")
+    library.tap()
+    XCTAssertTrue(app.buttons["open-history"].waitForExistence(timeout: 5))
+    capture("Compact Library")
+    open("Browse", in: app)
+    XCTAssertTrue(app.staticTexts["My Live Radio"].firstMatch.waitForExistence(timeout: 5))
+  }
+
+  @MainActor func testLibrarySearch() {
+    let app = launch(hierarchy: "library")
+    let field = app.textFields["Search"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    let go = app.buttons["Go"].firstMatch
+    XCTAssertFalse(go.isEnabled)
+    field.tap()
+    field.typeText("Kind of Blue")
+    go.tap()
+    XCTAssertTrue(app.staticTexts["Kind of Blue"].firstMatch.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["Blue Train"].exists)
+  }
+
+  @MainActor func testExploreLibraryComposers() {
+    let app = launch(hierarchy: "browse")
+    XCTAssertTrue(app.staticTexts["My Live Radio"].firstMatch.waitForExistence(timeout: 10))
+    capture("Explore")
+    open("Library", in: app)
+    XCTAssertTrue(app.textFields["Search"].firstMatch.waitForExistence(timeout: 5))
+    capture("Library menu")
+    open("Composers", in: app)
+    XCTAssertTrue(app.staticTexts["Abel Carlevaro"].firstMatch.waitForExistence(timeout: 5))
+    capture("Composers")
+    open("Abel Carlevaro", in: app)
+    XCTAssertTrue(app.staticTexts["So What"].firstMatch.waitForExistence(timeout: 5))
+  }
+
   @MainActor func testPlaylistActionMenuOffersPlayFromHere() {
     checkPlayFromHereMenu(hierarchy: "playlists", collection: "A Love Supreme")
   }

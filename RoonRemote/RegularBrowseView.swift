@@ -19,9 +19,21 @@ struct RegularBrowseView: View {
   private static let indexedTitles = [
     "Albums", "Artists", "Composers", "My Live Radio", "Playlists", "Tags", "Radios",
   ]
-  private let columns = [
-    GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 22),
-  ]
+
+  private var presentation: BrowsePage.Presentation {
+    page.presentation(hierarchy: hierarchy, itemKey: itemKey, openChild: openChild)
+  }
+
+  private var columns: [GridItem] {
+    switch presentation {
+    case .people:
+      [GridItem(.adaptive(minimum: 300), spacing: 28)]
+    case .library:
+      [GridItem(.adaptive(minimum: 206, maximum: 280), spacing: 22)]
+    case .explore, .media:
+      [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 22)]
+    }
+  }
 
   var body: some View {
     ZStack(alignment: .trailing) {
@@ -46,22 +58,28 @@ struct RegularBrowseView: View {
           )
         } else {
           ScrollViewReader { proxy in
+            let catalog = page.items.filter { !$0.isPrompt }
             ScrollView {
-              LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
-                ForEach(page.items) { child in
-                  cell(child)
-                    .id(child.id)
-                    .popover(item: Binding(
-                      get: { actionPicker?.id == child.id ? actionPicker : nil },
-                      set: { actionPicker = $0 }
-                    )) { selection in
-                      BrowseActionsPopover(selection: selection) {
-                        playFromTrack(selection.child)
-                      } run: { action in
-                        run(action, title: action.title)
+              VStack(spacing: 24) {
+                ForEach(page.items.filter(\.isPrompt)) { child in
+                  searchField(child)
+                }
+                LazyVGrid(columns: columns, alignment: .leading, spacing: presentation == .people ? 0 : 28) {
+                  ForEach(catalog) { child in
+                    cell(child)
+                      .id(child.id)
+                      .popover(item: Binding(
+                        get: { actionPicker?.id == child.id ? actionPicker : nil },
+                        set: { actionPicker = $0 }
+                      )) { selection in
+                        BrowseActionsPopover(selection: selection) {
+                          playFromTrack(selection.child)
+                        } run: { action in
+                          run(action, title: action.title)
+                        }
+                        .presentationCompactAdaptation(.popover)
                       }
-                      .presentationCompactAdaptation(.popover)
-                    }
+                  }
                 }
               }
               .padding(28)
@@ -69,7 +87,7 @@ struct RegularBrowseView: View {
             }
             .onChange(of: jump) { _, letter in
               guard let letter else { return }
-              if let target = LibraryIndex.jumpTarget(for: letter, in: page.items) {
+              if let target = LibraryIndex.jumpTarget(for: letter, in: catalog) {
                 withAnimation(Motion.sheet) {
                   proxy.scrollTo(target, anchor: .top)
                 }
@@ -107,9 +125,7 @@ struct RegularBrowseView: View {
 
   @ViewBuilder
   private func cell(_ child: BrowseNode) -> some View {
-    if child.isPrompt {
-      promptCell(child)
-    } else if child.hint == "action" {
+    if child.hint == "action" {
       Button {
         run(child, title: child.title)
       } label: {
@@ -173,38 +189,11 @@ struct RegularBrowseView: View {
 
   @ViewBuilder
   private func coverLabel(_ child: BrowseNode, playIndicator: Bool = false) -> some View {
-    let content = VStack(alignment: .leading, spacing: 10) {
-      CoverArt(
-        title: child.title,
-        image: store.imageData(
-          for: child.imageKey,
-          pixels: ArtworkCache.gridPixels
-        ),
-        corner: 12
-      )
-      .aspectRatio(1, contentMode: .fit)
-      .overlay(alignment: .bottomTrailing) {
-        if playIndicator {
-          Image(systemName: "play.fill")
-            .font(.caption.weight(.bold))
-            .frame(width: 34, height: 34)
-            .background(Palette.accent)
-            .foregroundStyle(Palette.onAccent)
-            .clipShape(Circle())
-            .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-            .padding(10)
-        }
-      }
-
-      Text(child.listedTitle)
-        .font(.headline)
-        .foregroundStyle(Palette.primary)
-        .lineLimit(2)
-      if !child.listedSubtitle.isEmpty {
-        Text(child.listedSubtitle)
-          .font(.subheadline)
-          .foregroundStyle(Palette.secondary)
-          .lineLimit(2)
+    let content = Group {
+      if presentation == .people {
+        personRow(child)
+      } else {
+        coverCard(child, playIndicator: playIndicator)
       }
     }
     .contentShape(Rectangle())
@@ -224,30 +213,81 @@ struct RegularBrowseView: View {
     }
   }
 
-  private func promptCell(_ child: BrowseNode) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Label(child.title, systemImage: "magnifyingglass")
+  private func personRow(_ child: BrowseNode) -> some View {
+    HStack(spacing: 16) {
+      BrowseArtwork(item: child, presentation: .people, thumbnail: true)
+        .frame(width: 60, height: 60)
+      details(child)
+      Spacer(minLength: 0)
+      Image(systemName: "chevron.forward")
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Palette.tertiary)
+        .accessibilityHidden(true)
+    }
+    .padding(.vertical, 14)
+    .overlay(alignment: .bottom) {
+      Palette.hairline.frame(height: 1).padding(.leading, 76)
+    }
+  }
+
+  private func coverCard(_ child: BrowseNode, playIndicator: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      BrowseArtwork(item: child, presentation: presentation)
+        .aspectRatio(presentation == .library ? 4 / 3 : 1, contentMode: .fit)
+        .overlay(alignment: .bottomTrailing) {
+          if playIndicator {
+            Image(systemName: "play.fill")
+              .font(.caption.weight(.bold))
+              .frame(width: 34, height: 34)
+              .background(Palette.accent)
+              .foregroundStyle(Palette.onAccent)
+              .clipShape(Circle())
+              .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+              .padding(10)
+          }
+        }
+
+      details(child)
+    }
+  }
+
+  private func details(_ child: BrowseNode) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(child.listedTitle)
         .font(.headline)
+        .foregroundStyle(Palette.primary)
+        .lineLimit(2)
+      if !child.listedSubtitle.isEmpty {
+        Text(child.listedSubtitle)
+          .font(.subheadline)
+          .foregroundStyle(Palette.secondary)
+          .lineLimit(2)
+      }
+    }
+  }
+
+  private func searchField(_ child: BrowseNode) -> some View {
+    let isEmpty = prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    return HStack(spacing: 12) {
+      Image(systemName: "magnifyingglass")
+        .foregroundStyle(Palette.secondary)
+        .accessibilityHidden(true)
       TextField(child.title, text: $prompt)
-        .textFieldStyle(.roundedBorder)
+        .textFieldStyle(.plain)
         .textInputAutocapitalization(.never)
         .submitLabel(.search)
         .onSubmit { submitSearch(child) }
-      Button {
-        submitSearch(child)
-      } label: {
-        Text(child.actions.first ?? "Search")
-          .frame(maxWidth: .infinity)
-      }
-      .buttonStyle(GoldFillButton(minHeight: 42))
-      .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      Button(child.actions.first ?? "Search") { submitSearch(child) }
+        .buttonStyle(.borderedProminent)
+        .tint(Palette.accent)
+        .foregroundStyle(isEmpty ? Palette.secondary : Palette.onAccent)
+        .disabled(isEmpty)
     }
-    .padding(18)
-    .background(Palette.surface)
-    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .padding(.leading, 16)
+    .padding(8)
+    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14))
     .overlay {
-      RoundedRectangle(cornerRadius: 14, style: .continuous)
-        .stroke(Palette.hairline, lineWidth: 1)
+      RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.hairline)
     }
   }
 

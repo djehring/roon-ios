@@ -138,6 +138,25 @@ struct BrowsePageTests {
     )
   }
 
+  @Test func distinguishesMenusFromMedia() {
+    #expect(root.presentation(hierarchy: "browse", itemKey: nil, openChild: nil) == .explore)
+    let library = BrowsePage(title: "Library", items: [])
+    #expect(library.presentation(hierarchy: "browse", itemKey: nil, openChild: "Library") == .library)
+    #expect(library.presentation(hierarchy: "browse", itemKey: "root-row", openChild: nil) == .library)
+    #expect(library.presentation(hierarchy: "albums", itemKey: "album", openChild: nil) == .media)
+
+    let album = BrowsePage(title: "Library", items: [], musicSource: CinemaMusicPath(hierarchy: "browse"))
+    #expect(album.presentation(hierarchy: "browse", itemKey: "album", openChild: nil) == .media)
+  }
+
+  @Test(arguments: ["Artists", "Composers"])
+  func peopleFromSidebarAndLibrary(title: String) {
+    let page = BrowsePage(title: title, items: [])
+    #expect(page.presentation(hierarchy: title.lowercased(), itemKey: nil, openChild: nil) == .people)
+    #expect(page.presentation(hierarchy: "browse", itemKey: "list", openChild: nil) == .people)
+    #expect(page.presentation(hierarchy: title.lowercased(), itemKey: "person", openChild: nil) == .media)
+  }
+
   @Test("finds the key for a named row")
   func findsNamedChild() {
     #expect(root.itemKey(forChildTitled: "Library") == "k-library")

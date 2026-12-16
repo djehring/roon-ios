@@ -57,6 +57,25 @@ struct BrowsePage: Hashable {
   var musicSource: CinemaMusicPath? = nil
   var errorMessage: String? = nil
 
+  enum Presentation {
+    case explore, library, people, media
+  }
+
+  // The same menu can be reached from the sidebar or by drilling into Explore.
+  // Classify the parent page, never individual media by their titles.
+  func presentation(hierarchy: String, itemKey: String?, openChild: String?) -> Presentation {
+    guard musicSource == nil else { return .media }
+    if itemKey == nil, hierarchy == "artists" || hierarchy == "composers" { return .people }
+    guard hierarchy == "browse" else { return .media }
+    if itemKey == nil, openChild == nil { return .explore }
+    switch title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+    case "explore", "browse": return .explore
+    case "library": return .library
+    case "artists", "composers": return .people
+    default: return .media
+    }
+  }
+
   /// The key for the row named `title`, for a sidebar entry that has to step
   /// one level into a hierarchy to reach what it is named after.
   ///

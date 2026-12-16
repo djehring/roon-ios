@@ -99,32 +99,12 @@ struct LibraryRootView: View {
           spacing: Layout.gridSpacing
         ) {
           NavigationLink { HistoryView() } label: {
-            VStack(alignment: .leading, spacing: 12) {
-              Image(systemName: "clock.arrow.circlepath").font(.system(size: 22, weight: .medium)).foregroundStyle(Palette.accent)
-              Text("Recently played").font(.headline).foregroundStyle(Palette.primary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-            .padding(16).background(Palette.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-          }.accessibilityIdentifier("open-history")
+            categoryCard("Recently played")
+          }
+          .accessibilityIdentifier("open-history")
           ForEach(store.library) { entry in
             NavigationLink(value: entry) {
-              VStack(alignment: .leading, spacing: 12) {
-                Image(systemName: entry.symbol)
-                  .font(.system(size: 22, weight: .medium))
-                  .foregroundStyle(Palette.accent)
-                Text(entry.title)
-                  .font(.headline)
-                  .foregroundStyle(Palette.primary)
-              }
-              .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-              .padding(16)
-              .background(Palette.surface)
-              .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-              .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                  .stroke(Palette.hairline, lineWidth: 1)
-              }
+              categoryCard(entry.title)
             }
           }
         }
@@ -192,6 +172,30 @@ struct LibraryRootView: View {
         }
       }
     }
+  }
+
+  private func categoryCard(_ title: String) -> some View {
+    Text(title)
+      .font(.headline)
+      .foregroundStyle(.white)
+      .multilineTextAlignment(.leading)
+      .padding(14)
+      .frame(maxWidth: .infinity, minHeight: 128, alignment: .bottomLeading)
+      .background {
+        Color.black.overlay {
+          Image(.browseDestination(title))
+            .resizable()
+            .scaledToFill()
+            .accessibilityHidden(true)
+        }
+        .overlay {
+          LinearGradient(
+            colors: [.clear, .black.opacity(0.08), .black.opacity(0.86)],
+            startPoint: .top, endPoint: .bottom
+          )
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 
   private func consumeLaunchHierarchy() {
@@ -422,10 +426,10 @@ struct BrowseListView: View {
 
   private func rowLabel(_ child: BrowseNode, showPlay: Bool = false) -> some View {
     HStack(spacing: 12) {
-      CoverArt(
-        title: child.title,
-        image: store.imageData(for: child.imageKey),
-        corner: 6
+      BrowseArtwork(
+        item: child,
+        presentation: page.presentation(hierarchy: hierarchy, itemKey: itemKey, openChild: openChild),
+        thumbnail: true
       )
       .frame(width: 48, height: 48)
       VStack(alignment: .leading, spacing: 2) {

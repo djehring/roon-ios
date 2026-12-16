@@ -381,7 +381,7 @@ extension MockStore {
 
     if hierarchy == "browse", itemKey == nil, childTitled == nil {
       return BrowsePage(
-        title: "Browse",
+        title: "Explore",
         items: Self.browseRootRows.enumerated().map { index, name in
           BrowseNode(
             id: "demo-browse-root-\(index)",
@@ -391,13 +391,45 @@ extension MockStore {
             actions: [],
             isPrompt: false,
             children: [],
-            itemKey: "browse-root-\(index)",
+            itemKey: "browse-root-\(name)",
             imageKey: nil,
             hierarchy: hierarchy,
             hint: nil
           )
         }
       )
+    }
+
+    if hierarchy == "browse", childTitled == "Library" || itemKey == "browse-root-Library" {
+      let categories = ["Search", "Artists", "Albums", "Tracks", "Composers", "Tags"]
+      return BrowsePage(title: "Library", items: categories.map { name in
+        BrowseNode(
+          id: name, title: name, symbol: "folder", actions: name == "Search" ? ["Go"] : [],
+          isPrompt: name == "Search", children: [], itemKey: "library-\(name)",
+          hierarchy: hierarchy, hint: "list"
+        )
+      })
+    }
+
+    if itemKey == "library-Search" {
+      return demoBrowsePage(hierarchy: "albums", itemKey: nil, input: input)
+    }
+
+    if (hierarchy == "composers" && itemKey == nil) || itemKey == "library-Composers" {
+      let names = [
+        "Abel Carlevaro", "Abner Doolittle", "Abner Silver", "Adam Ant", "Adam Clayton",
+        "Adam Levy", "Adam Topol", "Adam Waldman", "Alice Coltrane", "Bill Evans",
+        "Charles Mingus", "Duke Ellington", "Florence Price", "George Gershwin",
+        "Herbie Hancock", "John Coltrane", "Ludwig van Beethoven", "Miles Davis",
+        "Nina Simone", "Thelonious Monk",
+      ]
+      return BrowsePage(title: "Composers", items: names.enumerated().map { index, name in
+        BrowseNode(
+          id: name, title: name, subtitle: index < 7 ? "1 Composition" : "\(index - 5) Compositions",
+          symbol: "music.note", actions: [], isPrompt: false, children: [],
+          itemKey: "composer-\(index)", hierarchy: hierarchy, hint: "list"
+        )
+      })
     }
 
     if let itemKey {
