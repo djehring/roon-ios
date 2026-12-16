@@ -100,6 +100,9 @@ struct RegularRootView: View {
           store.searchSegment = segment
         }
       }
+      .onChange(of: store.searchSegment) { _, segment in
+        if store.selectedTab == .search { selection = .search(segment) }
+      }
       .onChange(of: store.selectedTab) { _, tab in
         syncSelection(to: tab)
       }
@@ -195,17 +198,19 @@ struct RegularRootView: View {
       }
     case let .search(segment):
       VStack(spacing: 0) {
-        SearchSegmentPicker(selection: Binding(
-          get: { segment },
-          set: { selection = .search($0) }
-        ))
+        if segment == .camera || !store.aiResults.isEmpty {
+          SearchSegmentPicker(selection: Binding(
+            get: { segment },
+            set: { selection = .search($0) }
+          ))
+        }
         switch segment {
         case .ai: AISearchView(regularWidth: true)
         case .camera: CameraSearchView(regularWidth: true)
         }
       }
       .background(Palette.background)
-      .navigationTitle(segment == .ai ? "AI Search" : "Cover Camera")
+      .navigationTitle(segment == .ai ? "Search" : "Cover Camera")
     case .settings:
       SettingsList()
     case .none:

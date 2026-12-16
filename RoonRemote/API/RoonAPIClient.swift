@@ -427,8 +427,8 @@ final class RoonAPIClient: CinemaClient, HistoryClient, @unchecked Sendable {
       body: JSONEncoder().encode(Input(path: path, zoneId: zoneId))))
   }
 
-  func importCinemaMusic(_ path: CinemaMusicPath, zoneId: String) async throws -> [CapsuleTrack] {
-    struct Input: Encodable { let path: CinemaMusicPath; let zoneId: String }
+  func importCinemaMusic(_ path: CinemaMusicPath, zoneId: String?) async throws -> [CapsuleTrack] {
+    struct Input: Encodable { let path: CinemaMusicPath; let zoneId: String? }
     struct Output: Decodable { let tracks: [CapsuleTrack] }
     return try decoder.decode(Output.self, from: await capsuleResponse("music/import", method: "POST",
       body: JSONEncoder().encode(Input(path: path, zoneId: zoneId)))).tracks

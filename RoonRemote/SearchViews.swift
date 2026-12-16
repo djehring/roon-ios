@@ -12,7 +12,9 @@ struct SearchTabView: View {
     @Bindable var store = store
     NavigationStack {
       VStack(spacing: 0) {
-        SearchSegmentPicker(selection: $store.searchSegment)
+        if store.searchSegment == .camera || !store.aiResults.isEmpty {
+          SearchSegmentPicker(selection: $store.searchSegment)
+        }
         Group {
           switch store.searchSegment {
           case .ai: AISearchView()
@@ -21,7 +23,8 @@ struct SearchTabView: View {
         }
       }
       .background(Palette.background)
-      .navigationTitle("Search")
+      .navigationTitle(store.searchSegment == .camera ? "Cover Camera" : "Search")
+      .navigationBarTitleDisplayMode(.inline)
     }
   }
 }
@@ -34,7 +37,7 @@ struct SearchSegmentPicker: View {
 
   var body: some View {
     Picker("Search", selection: $selection) {
-      Text("AI").tag(SearchSegment.ai)
+      Text("Search").tag(SearchSegment.ai)
       Text("Camera").tag(SearchSegment.camera)
     }
     .pickerStyle(.segmented)

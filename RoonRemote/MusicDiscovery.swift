@@ -51,6 +51,7 @@ struct MusicDiscoveryResult: Codable, Identifiable, Equatable {
   var workTracks: [CapsuleTrack]
   var workTitle: String?
   var release: MusicReleaseEvidence?
+  var path: CinemaMusicPath?
 
   var isAlbum: Bool { kind == "album" }
   var canPlay: Bool { available && !tracks.isEmpty && tracks.allSatisfy { $0.roonPath != nil } }

@@ -1,6 +1,43 @@
 # Verified AI music search
 
-The iPhone/iPad AI Search screen uses the bridge's `POST /api/:client_id/music-discovery` endpoint. Deploy the matching bridge before installing the app. An older bridge produces an explicit update message; the app does not silently return to unverified suggestions.
+For interpreted searches, the iPhone/iPad Search screen uses the bridge’s `POST /api/:client_id/music-discovery` endpoint. Deploy the matching bridge before installing the app. An older bridge produces an explicit update message; the app does not silently return to unverified suggestions.
+
+## Direct catalogue search on iPhone and iPad
+
+Deploy the matching bridge before installing the app. This screen uses the
+existing browse/load, Cinema music import, history playback and discovery
+routes. It requires no new endpoint. Apple TV and Siri playback retain their
+existing contracts.
+
+In Auto or Albums, a matching artist opens the Albums section of Roon search,
+including streaming entries that credit that performer. A list request such as
+“List all of Cara Dillon’s albums” uses the same lookup. Only matching credits
+are included. Identically titled releases with identical credits share a cover
+and have an edition picker. Collaborations can also appear under albums or
+singles. The number shown counts Roon entries, including editions, and is
+limited to what Roon returns. It is not a complete worldwide discography.
+
+An exact album hit opens the album. Track lists are requested only when an
+album is opened. Tap a track title in either album view to choose Play From
+Here, Play This Track, Play Next or Add to Queue. The + button adds the track
+to the end of the queue immediately. Play From Here uses the bridge’s album
+action for a flat track list. For grouped works or discs it plays the selected
+track and queues the remaining tracks in the order shown. Each action resolves
+the selected path again on the bridge. Shuffle uses Roon’s own
+Play Artist action when available. Queueing a discovery selection adds its
+tracks in order and stops on an error, reporting how many were added.
+
+The app caches up to 20 direct results in memory for five minutes. Only
+descriptive paths and metadata are cached, never browse keys. The last ten
+searches and favourite artists are stored locally per bridge. Clear removes
+the recent queries. Tap an artist’s heart again to remove the favourite.
+
+After the first results appear, the app sends the matched artist name to
+Apple’s UK iTunes Search catalogue over HTTPS for optional dates and single/EP
+labels. Roon supplies the artwork and all playable items. Unknown formats stay
+in the album grid and conflicting years are omitted. A failed metadata lookup
+does not block browsing. Tracks mode, descriptive queries and unmatched
+requests use the verified search below.
 
 ## Search behaviour
 

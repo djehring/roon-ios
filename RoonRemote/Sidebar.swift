@@ -103,7 +103,7 @@ extension SidebarSection {
         id: "search",
         title: "Search",
         rows: [
-          SidebarRow(item: .search(.ai), title: "AI Search", symbol: "sparkles"),
+          SidebarRow(item: .search(.ai), title: "Search", symbol: "magnifyingglass"),
           SidebarRow(item: .search(.camera), title: "Cover Camera", symbol: "camera.fill"),
         ]
       ),

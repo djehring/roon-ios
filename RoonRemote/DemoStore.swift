@@ -203,6 +203,14 @@ extension MockStore {
       aiResults = []
       recognizedAlbums = []
     }
+    #if os(iOS)
+    if ProcessInfo.processInfo.environment["ROON_DISCOVERY_PREVIEW"] == "catalogue" {
+      aiResults = []
+      aiQuery = "Miles Davis"
+      selectedTab = .search
+      searchSegment = .ai
+    }
+    #endif
     if ProcessInfo.processInfo.environment["ROON_DISCOVERY_PREVIEW"] == "searching" {
       aiQuery = "UK top ten from this week in 1985"
       aiResults = []
@@ -314,6 +322,22 @@ extension MockStore {
     childTitled: String? = nil
   ) -> BrowsePage {
     if hierarchy == "search" {
+      if ProcessInfo.processInfo.environment["ROON_DISCOVERY_PREVIEW"] == "catalogue" {
+        func row(_ title: String, _ subtitle: String, _ key: String) -> BrowseNode {
+          BrowseNode(id: key, title: title, subtitle: subtitle, symbol: "opticaldisc",
+            actions: [], isPrompt: false, children: [], itemKey: key, imageKey: "demo-cover",
+            hierarchy: "search", hint: "list", musicPath: CinemaMusicPath(hierarchy: "search",
+              query: "Miles Davis", steps: [CinemaMusicStep(title: title, index: 0)]))
+        }
+        if input == "Miles Davis" {
+          return BrowsePage(title: "Search", items: [
+            row("Miles Davis", "1 Album", "miles"), row("Albums", "2 Results", "releases")])
+        }
+        if itemKey == "releases" {
+          return BrowsePage(title: "Albums", items: [
+            row("Kind of Blue", "Miles Davis", "kind"), row("Other", "Someone else", "other")])
+        }
+      }
       let rows: [(String, String)]?
       let title: String
       switch itemKey {

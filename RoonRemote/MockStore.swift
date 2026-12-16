@@ -26,9 +26,20 @@ final class MockStore {
   var showSharePreview = false
   var isRecordingAction = false
   var searchSegment: SearchSegment = .ai
+  #if os(iOS)
+  #if DEBUG
+  let catalogue = CatalogueStore(defaults: MockStore.wantsDemoContent ? nil : .standard)
+  #else
+  let catalogue = CatalogueStore()
+  #endif
+  #endif
   var aiQuery = "" {
     didSet {
       guard aiQuery != oldValue else { return }
+      #if os(iOS)
+      cancelAISearch()
+      catalogue.result = nil
+      #endif
       aiSearchContext = nil
       aiResults = []
       discoveryResponse = nil
@@ -40,6 +51,10 @@ final class MockStore {
   var discoveryMode: MusicSearchMode = .auto {
     didSet {
       guard oldValue != discoveryMode else { return }
+      #if os(iOS)
+      cancelAISearch()
+      catalogue.result = nil
+      #endif
       discoveryResponse = nil
       aiResults = []
       aiError = nil
@@ -248,6 +263,11 @@ final class MockStore {
   }
 
   func replayOnboarding() {
+    #if os(iOS)
+    cancelAISearch()
+    catalogue.configure(bridge: "")
+    aiQuery = ""
+    #endif
     Task { await client.unpair() }
     pinDigits = ""
     pinError = false
@@ -615,7 +635,7 @@ final class MockStore {
     }
   }
 
-  func runAISearch() {
+  func runAISearch(discoveryOnly: Bool = false) {
     let query = aiQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty, !aiLoading, !aiPlaying else { return }
     let searchContext = CapsuleSearchContext(query: query)
@@ -624,13 +644,24 @@ final class MockStore {
     aiError = nil
     aiResults = []
     discoveryResponse = nil
+    #if os(iOS)
+    catalogue.configure(bridge: siriMusicBridgeScope)
+    catalogue.result = nil
+    #endif
     let mode = discoveryMode
     let scope = siriMusicBridgeScope
     aiSearchID += 1
     let id = aiSearchID
     aiSearchTask = Task {
       // A cancelled search must not end the loading state of the search that replaced it.
-      defer { if aiSearchID == id { aiLoading = false } }
+      defer {
+        if aiSearchID == id {
+          aiLoading = false
+          #if os(iOS)
+          catalogue.checking = false
+          #endif
+        }
+      }
       do {
         if try await playSearchCommand(query) { return }
         #if os(tvOS)
@@ -639,10 +670,38 @@ final class MockStore {
         aiSearchContext = searchContext
         aiResults = items
         #else
+        guard aiSearchID == id, siriMusicBridgeScope == scope else { return }
+        if !discoveryOnly, let search = CatalogueSearch(query, mode: mode) {
+          let key = mode.rawValue + "|" + CatalogueSearch.key(query)
+          catalogue.checking = true
+          let match: CatalogueResult?
+          if let cached = catalogue.cached(key) {
+            match = cached
+          } else {
+            match = await withBrowseSession {
+              await search.lookup { key, input in
+                #if DEBUG
+                if Self.wantsDemoContent {
+                  return self.demoBrowsePage(hierarchy: "search", itemKey: key, input: input)
+                }
+                #endif
+                return await self.performLoadLibrary(hierarchy: "search", itemKey: key, input: input, readOnly: true)
+              }
+            }
+          }
+          guard aiSearchID == id, !Task.isCancelled, siriMusicBridgeScope == scope else { return }
+          catalogue.checking = false
+          if let match {
+            catalogue.remember(query)
+            catalogue.show(match, key: key)
+            return
+          }
+        }
         let response = try await client.discoverMusic(query: query, mode: mode)
         guard aiSearchID == id, isCurrentAIQuery(query), discoveryMode == mode, siriMusicBridgeScope == scope
         else { return }
         aiSearchContext = searchContext
+        catalogue.remember(query)
         discoveryResponse = response
         #endif
       } catch RoonAPIError.missingOpenAI {
@@ -659,6 +718,9 @@ final class MockStore {
   func cancelAISearch() {
     guard aiLoading else { return }
     aiSearchID += 1
+    #if os(iOS)
+    catalogue.checking = false
+    #endif
     aiSearchTask?.cancel()
     aiSearchTask = nil
     aiLoading = false
@@ -1299,6 +1361,75 @@ final class MockStore {
     }
   }
 
+  #if os(iOS)
+  func loadSearchAlbum(_ path: CinemaMusicPath) async throws -> [CapsuleTrack] {
+    #if DEBUG
+    if Self.wantsDemoContent {
+      let titles = ["So What", "Freddie Freeloader", "Blue in Green", "All Blues", "Flamenco Sketches"]
+      return titles.enumerated().map { index, title in
+        var track = path
+        track.steps.append(CinemaMusicStep(title: title, index: index))
+        return CapsuleTrack(artist: "Miles Davis", track: title, album: "Kind of Blue", roonPath: track)
+      }
+    }
+    #endif
+    return try await client.importCinemaMusic(path, zoneId: nil)
+  }
+
+  func performSearchTrackAction(
+    _ action: SearchTrackAction, tracks: [CapsuleTrack], index: Int, album: CinemaMusicPath?
+  ) {
+    let requests = action.requests(tracks: tracks, index: index, album: album)
+    guard !requests.isEmpty else {
+      browsePlayback.error = "This track is unavailable. Please reopen the album."
+      return
+    }
+    performBrowsePlayback(itemKey: "demo-track-\(index)", actionTitle: action.rawValue) { zone in
+      for (offset, request) in requests.enumerated() {
+        try Task.checkCancellation()
+        do {
+          try await self.client.playHistoryMusic(request.path, zoneId: zone, action: request.action.rawValue)
+        } catch {
+          guard offset > 0 else { throw error }
+          throw RoonAPIError.browseAction(
+            "Playback started, but only \(offset - 1) of \(requests.count - 1) following tracks were queued. \(error.localizedDescription)")
+        }
+      }
+    }
+  }
+
+  /// Use the Core's artist action, resolving every key inside this one session.
+  func shuffleArtist(_ name: String) {
+    guard let search = CatalogueSearch(name, mode: .albums) else { return }
+    performBrowsePlayback(itemKey: "artist", actionTitle: "Shuffle") { zone in
+      let root = await self.performLoadLibrary(hierarchy: "search", itemKey: nil, input: search.term, zoneId: zone)
+      guard let artist = search.artistHit(in: root)?.itemKey else {
+        throw RoonAPIError.browseAction("The artist is no longer available in Roon.")
+      }
+      let page = await self.performLoadLibrary(hierarchy: "search", itemKey: artist, input: nil, zoneId: zone)
+      guard let control = page.items.first(where: { $0.title == "Play Artist" && $0.hint == "action_list" })?.itemKey,
+            let shuffle = await self.collectActions(hierarchy: "search", itemKey: control, depth: 0, zoneId: zone)
+              .first(where: { $0.title == "Shuffle" })?.itemKey else {
+        throw RoonAPIError.browseAction("Roon doesn't offer Shuffle for this artist.")
+      }
+      _ = try await self.client.browse(["hierarchy": "search", "item_key": shuffle, "zone_or_output_id": zone])
+    }
+  }
+
+  func queueDiscovery(_ results: [MusicDiscoveryResult]) {
+    let paths = results.filter(\.canPlay).compactMap { $0.tracks.first?.roonPath }
+    guard !paths.isEmpty else { return }
+    performBrowsePlayback(itemKey: "discovery", actionTitle: "Queue") { zone in
+      for (index, path) in paths.enumerated() {
+        do { try await self.client.playHistoryMusic(path, zoneId: zone, action: "Queue") }
+        catch {
+          throw RoonAPIError.browseAction("Queued \(index) of \(paths.count) tracks before an error. \(error.localizedDescription)")
+        }
+      }
+    }
+  }
+  #endif
+
   private func performBrowsePlayback(
     itemKey: String,
     actionTitle: String,
@@ -1550,7 +1681,8 @@ final class MockStore {
     hierarchy: String,
     itemKey: String?,
     input: String?,
-    zoneId: String? = nil
+    zoneId: String? = nil,
+    readOnly: Bool = false
   ) async -> BrowsePage {
     var musicPath: CinemaMusicPath? = itemKey.flatMap { cinemaBrowsePaths["\(hierarchy)|\($0)"] }
     if itemKey == nil, ["browse", "albums", "playlists", "search"].contains(hierarchy) {
@@ -1559,10 +1691,9 @@ final class MockStore {
     } else if let input, let last = musicPath?.steps.indices.last {
       musicPath?.steps[last].input = input
     }
-    var options: [String: Any] = [
-      "hierarchy": hierarchy,
-      "zone_or_output_id": zoneId ?? selectedZoneId,
-    ]
+    var options: [String: Any] = ["hierarchy": hierarchy]
+    // Catalogue browsing must also work while Roon is resyncing rooms.
+    if !readOnly { options["zone_or_output_id"] = zoneId ?? selectedZoneId }
     if let itemKey {
       options["item_key"] = itemKey
     } else {

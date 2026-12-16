@@ -10,6 +10,7 @@
 		00006A136EE9C8312781E82C /* WatchPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C593B07F14E89605669C1AD /* WatchPayload.swift */; };
 		002E894085A1205658FC7A5B /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4CD925CA7A704A07C1A93F4 /* Models.swift */; };
 		00DF9F4E1C97519F014F8DC4 /* HistoryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5ECA4442E4B6C31F238948 /* HistoryModels.swift */; };
+		019A6D63798310C538566E54 /* CatalogueSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD7E3BA3ED5A3CB43CB4964D /* CatalogueSearchTests.swift */; };
 		01D9B15D3260EE037480FB56 /* LiveActivityDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C05FFB544C06B33B8BE94AF /* LiveActivityDelivery.swift */; };
 		021F60355ED24FCCC0E441CA /* MusicDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEDEE8B3A079C6680DFE6A06 /* MusicDiscovery.swift */; };
 		0276AB5038FBD8B737418B70 /* BrowsePlaybackRemoteUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32631C68B5069CAE68BEE9DC /* BrowsePlaybackRemoteUITests.swift */; };
@@ -129,6 +130,7 @@
 		6D1CC430F193F56AC602C25A /* ArtworkCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBCBD324662E2195A39A21D8 /* ArtworkCache.swift */; };
 		6D73E93766B2CC2802D968C9 /* CinemaMusicPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B26D3D68736B3459EA17E1A3 /* CinemaMusicPicker.swift */; };
 		6F9348D13898137566097AD8 /* LiveActivityDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9579B9DB6D151F817320B735 /* LiveActivityDeliveryTests.swift */; };
+		73F443B337E4AA19856AB646 /* CatalogueViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9F5CB290BD5C31DBC7484EB /* CatalogueViews.swift */; };
 		7452D5E9374B851A3F04244D /* CapsuleLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F19ECF7AC7926711335CA9 /* CapsuleLibrary.swift */; };
 		7509F44AD86A7ADC43AF1B40 /* CapsuleLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F19ECF7AC7926711335CA9 /* CapsuleLibrary.swift */; };
 		755B0767E79A75CAEE6648AF /* LibraryDragItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18277ADCB03B17B104874AD1 /* LibraryDragItem.swift */; };
@@ -164,6 +166,7 @@
 		8D41AF696B6304473C14FE3D /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D38E999F7921AA6BB8403FC7 /* RootView.swift */; };
 		8DE4F27611FF0048B1392402 /* WatchSnapshotDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C6C721E367CC5ACF3FE43C0 /* WatchSnapshotDelivery.swift */; };
 		8E7D6BCF737B0879F1B33BE1 /* CoverScreensaverRemoteUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5082362BA96FA4FB4159235 /* CoverScreensaverRemoteUITests.swift */; };
+		8E88F968F57D34F42F1EEAD5 /* CatalogueSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6757521F54D08899B671EF6 /* CatalogueSearch.swift */; };
 		8F5C2AF13F3FC12744D07BC0 /* NowPlayingDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADA520CC0C50BE98510B866 /* NowPlayingDiagnostics.swift */; };
 		8F9B62B61E0F1AD640ED0E0D /* TimeCapsuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3C55126C4B0965F44DDAA49 /* TimeCapsuleTests.swift */; };
 		9262D55BAE78684F1435D1E3 /* BrowsePlaybackFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BECA40AE3015F2E3CF0D4FF /* BrowsePlaybackFeedback.swift */; };
@@ -254,6 +257,7 @@
 		DBBD2A9DBD27BEBB7909A3E6 /* CinemaComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA158638CB0BD426CE829118 /* CinemaComponents.swift */; };
 		DBCEF94C8DCA24BD22DC4D1D /* RoonWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5BFEBC2EE4BD861BF4FCBB /* RoonWatchWidgets.swift */; };
 		E13DA9C698B5DA5C538381F0 /* BrowsePlaybackFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BECA40AE3015F2E3CF0D4FF /* BrowsePlaybackFeedback.swift */; };
+		E189554C7B411498E9F46C74 /* CatalogueSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6757521F54D08899B671EF6 /* CatalogueSearch.swift */; };
 		E28516659718EAD2006B53B4 /* TVNowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE2288D8E5C5EF0FAA8B6D4 /* TVNowPlayingView.swift */; };
 		E3F56630620F517D1A50CE8B /* CinemaPreparationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81ABBEBFDA50D54CA6680BE2 /* CinemaPreparationView.swift */; };
 		E48923562594E072FEF6A61D /* HistoryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5ECA4442E4B6C31F238948 /* HistoryModels.swift */; };
@@ -480,6 +484,7 @@
 		A8301FD882C4D88D26DBC910 /* DemoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoStore.swift; sourceTree = "<group>"; };
 		A97C1EA62154B94FECA419F8 /* WatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
 		A9EB4011F2593A9D9504F023 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A9F5CB290BD5C31DBC7484EB /* CatalogueViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogueViews.swift; sourceTree = "<group>"; };
 		AB7FB10AA3436137661FCA2D /* BrowsePlaybackUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowsePlaybackUITests.swift; sourceTree = "<group>"; };
 		AB95A8777436675060BD651F /* CinemaSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinemaSyncTests.swift; sourceTree = "<group>"; };
 		AC08FBBEA1F4B47B2D2BC5A0 /* FindingServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindingServerTests.swift; sourceTree = "<group>"; };
@@ -517,6 +522,7 @@
 		D3B4FDE46522B518E4C70DDE /* RoonRemote.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RoonRemote.entitlements; sourceTree = "<group>"; };
 		D4D92F6106CCC0E905A0665C /* BonjourDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonjourDiscovery.swift; sourceTree = "<group>"; };
 		D67350631D237B3B7AFB13A3 /* CinemaResourceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinemaResourceStore.swift; sourceTree = "<group>"; };
+		D6757521F54D08899B671EF6 /* CatalogueSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogueSearch.swift; sourceTree = "<group>"; };
 		D6B7A798F03140A9DA5730F8 /* RegularNowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegularNowPlayingView.swift; sourceTree = "<group>"; };
 		D6D1A4B3345575AB35B24DEB /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		DA158638CB0BD426CE829118 /* CinemaComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinemaComponents.swift; sourceTree = "<group>"; };
@@ -543,6 +549,7 @@
 		F8F1CDAFEAD563A05DD2A3EE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FBCBD324662E2195A39A21D8 /* ArtworkCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkCache.swift; sourceTree = "<group>"; };
 		FD62BBBF081BF089615AA1B0 /* CinemaSetupUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinemaSetupUITests.swift; sourceTree = "<group>"; };
+		FD7E3BA3ED5A3CB43CB4964D /* CatalogueSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogueSearchTests.swift; sourceTree = "<group>"; };
 		FDF18A3204F7E657E19AC108 /* TVLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVLibraryView.swift; sourceTree = "<group>"; };
 		FF3CB1930A45E606D40EB0F3 /* SidebarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -599,6 +606,8 @@
 				F459820289EFC6B23364A416 /* AudioSessionController.swift */,
 				9BA6939C7DBEC55B2A85F00E /* BrowsePlayback.swift */,
 				1BECA40AE3015F2E3CF0D4FF /* BrowsePlaybackFeedback.swift */,
+				D6757521F54D08899B671EF6 /* CatalogueSearch.swift */,
+				A9F5CB290BD5C31DBC7484EB /* CatalogueViews.swift */,
 				A8301FD882C4D88D26DBC910 /* DemoStore.swift */,
 				3637FC30A7CEA8D4AB2AF738 /* EventLiveness.swift */,
 				C71EC03B5088BBAD08418C3A /* HardwareVolumeBridge.swift */,
@@ -663,6 +672,7 @@
 				3DC65859253E32AC8CEA8B12 /* BrowsePlaybackTests.swift */,
 				E58B62D2765D22FABDE416E5 /* CapsuleLibraryTests.swift */,
 				0B8D4BCCC040545DA881A213 /* CapsuleOptionsTests.swift */,
+				FD7E3BA3ED5A3CB43CB4964D /* CatalogueSearchTests.swift */,
 				164F759935633686683D6DF1 /* CinemaMusicTests.swift */,
 				AB95A8777436675060BD651F /* CinemaSyncTests.swift */,
 				D19240A57E2F0F7F7DF2CEB1 /* CoverScreensaverTests.swift */,
@@ -1230,6 +1240,8 @@
 				2A6B571BB1CA5A70CECD874C /* CapsuleLibraryTests.swift in Sources */,
 				7ADAC6D0BD6135D71E850C95 /* CapsuleOptions.swift in Sources */,
 				25C307EEF7E9829D57665427 /* CapsuleOptionsTests.swift in Sources */,
+				E189554C7B411498E9F46C74 /* CatalogueSearch.swift in Sources */,
+				019A6D63798310C538566E54 /* CatalogueSearchTests.swift in Sources */,
 				9BA8A69533429DD1DF2504ED /* CinemaMusic.swift in Sources */,
 				C12732E1D8796D80B726A673 /* CinemaMusicTests.swift in Sources */,
 				C2E45A18197368D3B1A8F17E /* CinemaResourceStore.swift in Sources */,
@@ -1342,6 +1354,8 @@
 				9AA1409FAAB72AD05022B46A /* CapsuleLibrary.swift in Sources */,
 				699461C0E1EDFBF5E4F900E1 /* CapsuleOptions.swift in Sources */,
 				FED04406214AECFD63D7A19C /* CapsuleSetupView.swift in Sources */,
+				8E88F968F57D34F42F1EEAD5 /* CatalogueSearch.swift in Sources */,
+				73F443B337E4AA19856AB646 /* CatalogueViews.swift in Sources */,
 				9C27AD376AC9850A2A338774 /* CinemaComponents.swift in Sources */,
 				1755C4BD6560BD9C09296AF0 /* CinemaEditorComponents.swift in Sources */,
 				C3801A863FDC5115C92215FB /* CinemaLibraryView.swift in Sources */,

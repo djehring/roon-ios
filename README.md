@@ -151,7 +151,14 @@ is up, and holds still under Reduce Motion or VoiceOver.
 
 ## Search & Story
 
-AI search and cover recognition live under Search on iPhone. Track story opens
+On iPhone and iPad, **Search** opens a matching artist or album directly from
+Roon. Try “Cara Dillon”, “albums by Cara Dillon” or “Old Sock by Eric Clapton”.
+Tap a cover to load its tracks, use the heart to save a favourite artist on this
+device, or switch to Tracks for song suggestions. The camera beside the search
+field recognises album covers. Other requests still use verified AI discovery.
+Deploy the [matching bridge](docs/ai-music-discovery.md) before installing the app.
+
+Track story opens
 from Now Playing (Story chip) and also calls the bridge. Paste the OpenAI
 API key once in the web Settings. Those routes return HTTP 503 until a
 key is set on the sidecar.
