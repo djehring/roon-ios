@@ -110,10 +110,6 @@ final class MockStore {
   var syncState: RoonSyncState = .starting
   var pairingPinDisplay = ""
   var bridgeVersion = ""
-  var storyTitle = ""
-  var storyBody = ""
-  var storyLoading = false
-  var storyError: String?
   var artwork = ArtworkCache(budget: 32 * 1024 * 1024)
   var browseCache: [String: [BrowseNode]] = [:]
   var recordingPath: [String] = []
@@ -940,27 +936,16 @@ final class MockStore {
     }
   }
 
-  func loadTrackStory() {
-    guard let track = currentTrack else { return }
+  func loadTrackStory(for track: Track) async throws -> TrackStoryPayload {
     #if DEBUG
-    // Demo fixtures already carry a story; fetching would replace it with a
-    // pairing error and hide the layout under an empty state.
-    if Self.wantsDemoContent, !storyBody.isEmpty { return }
-    #endif
-    storyLoading = true
-    storyError = nil
-    Task {
-      do {
-        let story = try await client.trackStory(artist: track.artist, track: track.title)
-        storyTitle = story.title
-        storyBody = story.content
-      } catch RoonAPIError.missingOpenAI {
-        storyError = "OpenAI API key is missing. Add yours in the web Settings."
-      } catch {
-        storyError = error.localizedDescription
+    if Self.wantsDemoContent {
+      if ProcessInfo.processInfo.environment["ROON_STORY_PREVIEW"] == "loading" {
+        try await Task.sleep(for: .seconds(4))
       }
-      storyLoading = false
+      return Self.demoStory
     }
+    #endif
+    return try await client.trackStory(artist: track.artist, track: track.title)
   }
 
   /// `childTitled` opens that row of the hierarchy's root rather than the root

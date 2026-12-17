@@ -632,22 +632,39 @@ private struct PickedImageData: Transferable {
 
 struct TrackStoryView: View {
   @Environment(MockStore.self) private var store
+
+  var body: some View {
+    if let track = store.currentTrack {
+      TrackStoryContent(track: track)
+        .id(track.id)
+    } else {
+      ContentUnavailableView(
+        "Nothing playing",
+        systemImage: "text.book.closed",
+        description: Text("Start a track to read its story.")
+      )
+    }
+  }
+}
+
+private struct TrackStoryContent: View {
+  let track: Track
+  @Environment(MockStore.self) private var store
   @Environment(\.horizontalSizeClass) private var hSize
+  @State private var result: Result<TrackStoryPayload, Error>?
 
   var body: some View {
     ScrollView {
-      if store.storyLoading {
-        ProgressView()
-          .tint(Palette.accent)
-          .frame(maxWidth: .infinity)
-          .padding(.top, 48)
-      } else if let error = store.storyError {
+      switch result {
+      case nil:
+        StoryLoadingView(title: track.title, artist: track.artist)
+      case .failure(let error):
         ContentUnavailableView(
           "Story unavailable",
           systemImage: "text.book.closed",
-          description: Text(error)
+          description: Text(error.localizedDescription)
         )
-      } else if let track = store.currentTrack, !store.storyBody.isEmpty {
+      case .success(let story) where !story.content.isEmpty:
         VStack(alignment: .leading, spacing: 18) {
           if hSize == .regular {
             CoverArt(
@@ -660,10 +677,10 @@ struct TrackStoryView: View {
           }
           Text("\(track.artist) — \(track.title)")
             .font(.system(size: Layout.storyTitleSize(hSize), weight: .semibold))
-          Text(store.storyTitle)
+          Text(story.title)
             .font(hSize == .regular ? .title3 : .headline)
             .foregroundStyle(Palette.accent)
-          StoryMarkdown(source: store.storyBody)
+          StoryMarkdown(source: story.content)
         }
         .padding(.horizontal, hSize == .regular ? 40 : 20)
         .padding(.top, hSize == .regular ? 28 : 20)
@@ -672,13 +689,7 @@ struct TrackStoryView: View {
         // story on a landscape iPad does not run line-for-line across 1300pt.
         .frame(maxWidth: Layout.readingWidth, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .center)
-      } else if store.currentTrack == nil {
-        ContentUnavailableView(
-          "Nothing playing",
-          systemImage: "text.book.closed",
-          description: Text("Start a track to read its story.")
-        )
-      } else {
+      case .success:
         ContentUnavailableView(
           "No story yet",
           systemImage: "text.book.closed",
@@ -686,11 +697,47 @@ struct TrackStoryView: View {
         )
       }
     }
-    .onAppear { store.loadTrackStory() }
-    .onChange(of: store.currentTrack?.id) { _, _ in
-      store.loadTrackStory()
+    .defaultScrollAnchor(result == nil ? .center : .top, for: .alignment)
+    .scrollBounceBehavior(.basedOnSize)
+    .task {
+      do {
+        let story = try await store.loadTrackStory(for: track)
+        if !Task.isCancelled { result = .success(story) }
+      } catch {
+        if !Task.isCancelled { result = .failure(error) }
+      }
     }
   }
+}
+
+private struct StoryLoadingView: View {
+  let title: String
+  let artist: String
+
+  var body: some View {
+    VStack(spacing: 18) {
+      VinylActivityIndicator()
+      VStack(spacing: 6) {
+        Text(title).font(.title2.weight(.semibold))
+        if !artist.isEmpty {
+          Text(artist).font(.subheadline).foregroundStyle(Palette.secondary)
+        }
+      }
+      Text("Preparing the story…")
+        .font(.footnote).foregroundStyle(Palette.secondary)
+        .accessibilityIdentifier("story-loading")
+    }
+    .multilineTextAlignment(.center)
+    .padding(24)
+    .frame(maxWidth: Layout.readingWidth)
+    .frame(maxWidth: .infinity)
+  }
+}
+
+#Preview("Preparing a story") {
+  StoryLoadingView(title: "So What", artist: "Miles Davis")
+    .frame(maxHeight: .infinity)
+    .background(Palette.background)
 }
 
 private struct StoryMarkdown: View {

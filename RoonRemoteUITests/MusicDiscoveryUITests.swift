@@ -3,6 +3,33 @@ import XCTest
 final class MusicDiscoveryUITests: XCTestCase {
   override func setUp() { super.setUp(); continueAfterFailure = false }
 
+  @MainActor func testStoryShowsCurrentTrackWhileLoadingThenOpensAtTheBeginning() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-roon-demo-store"]
+    app.launchEnvironment["ROON_STORY_PREVIEW"] = "loading"
+    app.launch()
+    let story = app.buttons["Story"]
+    XCTAssertTrue(story.waitForExistence(timeout: 15))
+    story.tap()
+
+    let loading = app.staticTexts["story-loading"]
+    XCTAssertTrue(loading.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["So What"].exists)
+    XCTAssertTrue(app.staticTexts["Miles Davis"].exists)
+    XCTAssertTrue(app.buttons["Done"].isHittable)
+    let screenshot = XCTAttachment(screenshot: app.screenshot())
+    screenshot.name = "Preparing the track story"
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
+
+    let heading = app.staticTexts["Modal jazz finds its shape"]
+    XCTAssertTrue(heading.waitForExistence(timeout: 8))
+    XCTAssertTrue(heading.isHittable)
+    XCTAssertFalse(loading.exists)
+    app.buttons["Done"].tap()
+    XCTAssertTrue(story.waitForExistence(timeout: 5))
+  }
+
   @MainActor func testArtistListOpensTracksOnDemandAndReturnsToGrid() {
     let app = XCUIApplication()
     app.launchArguments = ["-roon-demo-store"]
