@@ -116,3 +116,86 @@ struct CatalogueSearchTests {
     #expect(store.result == nil)
   }
 }
+
+@MainActor
+@Suite("Search album playback confirmation")
+struct SearchTrackPlaybackTests {
+  private let path = CinemaMusicPath(hierarchy: "search", query: "Miles Davis")
+  private let selected = CapsuleTrack(artist: "[[12|Miles Davis]]", track: "Blue in Green", album: "Kind of Blue")
+  private let current = Track(id: "3", title: "Blue in Green", artist: "Miles Davis", album: "Kind of Blue",
+    position: "0:01", remaining: "5:36", progress: 0, imageKey: nil)
+
+  @Test func confirmedTimeoutOpensNowPlayingWithoutRetrying() async {
+    let playback = SearchTrackPlayback(zoneId: "office", selected: selected, previous: nil)
+    let feedback = BrowsePlayback()
+    var sends = 0
+    var opened = false
+    await feedback.run(actionTitle: "Play From Here", room: "Office", feedbackDuration: .zero) {
+      try await playback.run([.init(path: path, action: .fromHere)]) { _ in
+        sends += 1
+        playback.observe(zoneId: "office", state: .playing, track: current)
+        throw URLError(.timedOut)
+      }
+    } showNowPlaying: { opened = true }
+    #expect(sends == 1)
+    #expect(opened)
+    #expect(feedback.error == nil)
+  }
+
+  @Test func acceptsZoneEventJustAfterBridgeTimeout() async throws {
+    let playback = SearchTrackPlayback(zoneId: "office", selected: selected, previous: nil)
+    try await playback.run([.init(path: path, action: .fromHere)]) { _ in
+      Task { @MainActor in playback.observe(zoneId: "office", state: .playing, track: current) }
+      throw RoonAPIError.httpStatus(400, "Operation timed out.")
+    }
+  }
+
+  @Test(arguments: ["no event", "other room", "album opener", "other album", "other artist", "paused", "already playing"])
+  func unconfirmedTimeoutStillFails(_ scenario: String) async {
+    let previous = Zone(id: "office", name: "Office", track: current, state: .playing)
+    let playback = SearchTrackPlayback(zoneId: "office", selected: selected,
+      previous: scenario == "already playing" ? previous : nil)
+    var track = current
+    if scenario == "album opener" { track.title = "So What" }
+    if scenario == "other album" { track.album = "Live" }
+    if scenario == "other artist" { track.artist = "Another musician" }
+    await #expect(throws: URLError(.timedOut)) {
+      try await playback.run([.init(path: path, action: .fromHere)], confirmationWindow: .zero) { _ in
+        if scenario != "no event" {
+          playback.observe(zoneId: scenario == "other room" ? "kitchen" : "office",
+            state: scenario == "paused" ? .paused : .playing, track: track)
+        }
+        throw URLError(.timedOut)
+      }
+    }
+  }
+
+  @Test(arguments: [SearchTrackAction.next, .queue, .play])
+  func neverMasksQueueTimeoutsOrExplicitPlayFailures(_ action: SearchTrackAction) async {
+    let playback = SearchTrackPlayback(zoneId: "office", selected: selected, previous: nil)
+    let failure: URLError = action == .play ? URLError(.notConnectedToInternet) : URLError(.timedOut)
+    await #expect(throws: failure) {
+      try await playback.run([.init(path: path, action: action)], confirmationWindow: .zero) { _ in
+        playback.observe(zoneId: "office", state: .playing, track: current)
+        throw failure
+      }
+    }
+  }
+
+  @Test func groupedAlbumContinuesOnceAndReportsLaterQueueTimeout() async {
+    let playback = SearchTrackPlayback(zoneId: "office", selected: selected, previous: nil)
+    let requests = [SearchTrackAction.play, .queue, .queue].map { SearchTrackAction.Request(path: path, action: $0) }
+    var sent: [SearchTrackAction] = []
+    do {
+      try await playback.run(requests) { request in
+        sent.append(request.action)
+        playback.observe(zoneId: "office", state: .playing, track: current)
+        throw URLError(.timedOut)
+      }
+      Issue.record("Expected a partial queue failure")
+    } catch {
+      #expect(error.localizedDescription.contains("only 0 of 2 following tracks were queued"))
+    }
+    #expect(sent == [.play, .queue])
+  }
+}
