@@ -404,12 +404,18 @@ final class RoonAPIClient: CinemaClient, HistoryClient, @unchecked Sendable {
 
   func playHistoryMusic(_ path: CinemaMusicPath, zoneId: String, action: String) async throws {
     struct Input: Encodable { let path: CinemaMusicPath; let zoneId: String; let action: String }
-    _ = try await historyResponse("play", body: JSONEncoder().encode(Input(path: path, zoneId: zoneId, action: action)))
+    // Play From Here resolves the album, starts it, waits for new queue IDs and
+    // jumps to the selected track. Allow it the full 60s resource budget.
+    let body = try JSONEncoder().encode(Input(path: path, zoneId: zoneId, action: action))
+    _ = try await historyResponse("play", body: body, timeout: action == "Play From Here" ? 60 : nil)
   }
 
-  private func historyResponse(_ endpoint: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
+  private func historyResponse(
+    _ endpoint: String, query: [URLQueryItem] = [], body: Data? = nil, timeout: TimeInterval? = nil
+  ) async throws -> Data {
     let clientId = try requireClient()
     var request = try rawRequest(path: "/api/\(clientId)/history/\(endpoint)", method: body == nil ? "GET" : "POST")
+    if let timeout { request.timeoutInterval = timeout }
     if !query.isEmpty, let url = request.url {
       var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
       components.queryItems = query

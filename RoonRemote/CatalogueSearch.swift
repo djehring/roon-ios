@@ -312,3 +312,77 @@ enum SearchTrackAction: String {
     return requests
   }
 }
+
+/// A play request may time out after Roon has already changed the room's queue.
+/// Only a new start of the selected recording can stand in for its acknowledgement.
+@MainActor
+final class SearchTrackPlayback {
+  private enum Status { case alreadyPlaying, waiting, confirmed }
+  private let zoneId: String
+  private let selected: CapsuleTrack
+  private var status: Status
+
+  init(zoneId: String, selected: CapsuleTrack, previous: Zone?) {
+    self.zoneId = zoneId
+    self.selected = selected
+    status = previous?.state == .playing && Self.matches(previous?.track, selected) ? .alreadyPlaying : .waiting
+  }
+
+  private static func matches(_ track: Track?, _ selected: CapsuleTrack) -> Bool {
+    guard let track, !selected.track.isEmpty,
+          CatalogueSearch.key(track.title) == CatalogueSearch.key(selected.track) else { return false }
+    if !selected.album.isEmpty, CatalogueSearch.key(track.album) != CatalogueSearch.key(selected.album) {
+      return false
+    }
+    // The transport may credit the composer while the album lists performers.
+    if let image = selected.imageKey, !image.isEmpty, image == track.imageKey { return true }
+    return AISearchPlayback.artistsAlign(selected.artist, track.artist)
+  }
+
+  func observe(zoneId: String, state: PlaybackState, track: Track?) {
+    guard zoneId == self.zoneId else { return }
+    // A progress tick for a song already playing doesn't confirm a new command.
+    if state != .playing || (track != nil && !Self.matches(track, selected)) {
+      status = .waiting
+    } else if track != nil && status == .waiting {
+      status = .confirmed
+    }
+  }
+
+  func run(
+    _ requests: [SearchTrackAction.Request],
+    confirmationWindow: Duration = .seconds(2),
+    send: (SearchTrackAction.Request) async throws -> Void
+  ) async throws {
+    for (offset, request) in requests.enumerated() {
+      try Task.checkCancellation()
+      do {
+        try await send(request)
+      } catch {
+        guard offset == 0 else {
+          throw RoonAPIError.browseAction(
+            "Playback started, but only \(offset - 1) of \(requests.count - 1) following tracks were queued. \(error.localizedDescription)")
+        }
+        guard request.action == .play || request.action == .fromHere,
+              Self.isTimeout(error) else { throw error }
+        // The zone event can arrive just after the HTTP failure. Never resend.
+        let deadline = ContinuousClock.now + confirmationWindow
+        while status != .confirmed && ContinuousClock.now < deadline {
+          try await Task.sleep(for: .milliseconds(100))
+        }
+        guard status == .confirmed else { throw error }
+      }
+    }
+  }
+
+  private static func isTimeout(_ error: Error) -> Bool {
+    if let error = error as? URLError { return error.code == .timedOut }
+    if let error = error as? POSIXError { return error.code == .ETIMEDOUT }
+    guard case let RoonAPIError.httpStatus(status, message) = error else { return false }
+    if status == 408 || status == 504 { return true }
+    // The history route wraps Roon and bridge errors in HTTP 400.
+    guard status == 400, let message else { return false }
+    return message.localizedCaseInsensitiveContains("timed out")
+      || message.hasPrefix("Roon is taking too long.")
+  }
+}

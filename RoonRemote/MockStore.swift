@@ -27,6 +27,7 @@ final class MockStore {
   var isRecordingAction = false
   var searchSegment: SearchSegment = .ai
   #if os(iOS)
+  @ObservationIgnored private var searchPlayback: SearchTrackPlayback?
   #if DEBUG
   let catalogue = CatalogueStore(defaults: MockStore.wantsDemoContent ? nil : .standard)
   #else
@@ -1385,15 +1386,12 @@ final class MockStore {
       return
     }
     performBrowsePlayback(itemKey: "demo-track-\(index)", actionTitle: action.rawValue) { zone in
-      for (offset, request) in requests.enumerated() {
-        try Task.checkCancellation()
-        do {
-          try await self.client.playHistoryMusic(request.path, zoneId: zone, action: request.action.rawValue)
-        } catch {
-          guard offset > 0 else { throw error }
-          throw RoonAPIError.browseAction(
-            "Playback started, but only \(offset - 1) of \(requests.count - 1) following tracks were queued. \(error.localizedDescription)")
-        }
+      let playback = SearchTrackPlayback(zoneId: zone, selected: tracks[index],
+        previous: self.zones.first { $0.id == zone })
+      self.searchPlayback = playback
+      defer { self.searchPlayback = nil }
+      try await playback.run(requests) { request in
+        try await self.client.playHistoryMusic(request.path, zoneId: zone, action: request.action.rawValue)
       }
     }
   }
@@ -2297,6 +2295,10 @@ final class MockStore {
     expirePinnedTrackIfNeeded()
     let incoming = Self.track(from: payload.nowPlaying)
     let playback = PlaybackState(rawValue: payload.state) ?? .stopped
+    #if os(iOS)
+    // Only the bridge can confirm a play, before any pinned or retained UI track.
+    searchPlayback?.observe(zoneId: payload.zoneId, state: playback, track: incoming)
+    #endif
     let previous = zones.first { $0.id == payload.zoneId }
     let onSelectedZone = payload.zoneId == selectedZoneId
     let choice = ZoneTrackSelection.choose(
