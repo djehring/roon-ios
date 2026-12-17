@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "BrowseRings.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

@@ -58,7 +58,7 @@ struct BrowsePage: Hashable {
   var errorMessage: String? = nil
 
   enum Presentation {
-    case explore, library, people, media
+    case explore, library, genres, people, media
   }
 
   // The same menu can be reached from the sidebar or by drilling into Explore.
@@ -66,11 +66,17 @@ struct BrowsePage: Hashable {
   func presentation(hierarchy: String, itemKey: String?, openChild: String?) -> Presentation {
     guard musicSource == nil else { return .media }
     if itemKey == nil, hierarchy == "artists" || hierarchy == "composers" { return .people }
-    guard hierarchy == "browse" else { return .media }
-    if itemKey == nil, openChild == nil { return .explore }
+    guard hierarchy == "browse" || hierarchy == "genres" else { return .media }
+    if itemKey == nil, openChild == nil {
+      return hierarchy == "genres" ? .genres : .explore
+    }
+    // A genre can nest to any depth. Its menu starts with Play Genre, whereas
+    // its artist and album lists still use the same browse hierarchy.
+    if items.first(where: { !$0.isPrompt })?.isPlayGenre == true { return .genres }
     switch title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
     case "explore", "browse": return .explore
     case "library": return .library
+    case "genres": return .genres
     case "artists", "composers": return .people
     default: return .media
     }
@@ -218,6 +224,10 @@ struct BrowseNode: Identifiable, Hashable {
   var hierarchy: String?
   var hint: String?
   var musicPath: CinemaMusicPath? = nil
+
+  var isPlayGenre: Bool {
+    title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "play genre"
+  }
 
   var isCollectionControl: Bool {
     ["play album", "play playlist", "play work", "play disc", "play all", "shuffle", "shuffle all"]

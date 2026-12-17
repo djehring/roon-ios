@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "BrowseWave.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

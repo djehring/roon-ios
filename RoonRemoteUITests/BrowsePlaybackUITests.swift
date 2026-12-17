@@ -41,6 +41,27 @@ final class BrowsePlaybackUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["So What"].firstMatch.waitForExistence(timeout: 5))
   }
 
+  @MainActor func testExploreGenresAndSubgenres() {
+    let app = launch(hierarchy: "browse")
+    open("Genres", in: app)
+    XCTAssertTrue(app.staticTexts["60 Artists, 61 Albums"].firstMatch.waitForExistence(timeout: 5))
+    capture("Genres")
+    open("Jazz", in: app)
+    XCTAssertTrue(app.staticTexts["Swing"].firstMatch.waitForExistence(timeout: 5))
+    capture("Jazz")
+    open("Swing", in: app)
+    XCTAssertTrue(app.navigationBars["Swing"].waitForExistence(timeout: 5))
+    open("Artists", in: app)
+    XCTAssertTrue(app.staticTexts["Miles Davis"].firstMatch.waitForExistence(timeout: 5))
+  }
+
+  @MainActor func testPlayGenreFromGenresShortcut() {
+    let app = launch(hierarchy: "genres")
+    open("Jazz", in: app)
+    open("Play Genre", in: app)
+    XCTAssertTrue(app.descendants(matching: .any)["now-playing-screen"].firstMatch.waitForExistence(timeout: 8))
+  }
+
   @MainActor func testPlaylistActionMenuOffersPlayFromHere() {
     checkPlayFromHereMenu(hierarchy: "playlists", collection: "A Love Supreme")
   }

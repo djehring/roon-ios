@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "BrowseAmbient.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

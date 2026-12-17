@@ -19,6 +19,44 @@ extension ImageResource {
     default: .browseHeadphones
     }
   }
+
+  static func genreCover(_ title: String) -> ImageResource? {
+    let key = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    switch key {
+    case "artists", "albums", "tracks", "composers", "playlists": return .browseDestination(key)
+    case "play genre": return .browsePlay
+    case "classical", "chamber music", "concerto": return .browseClassical
+    case "pop/rock", "pop", "rock", "rock & roll": return .browseRock
+    case "jazz", "bebop", "hard bop": return .browseJazz
+    case "international", "world", "world music", "african": return .browseWorld
+    case "vocal", "vocal pop": return .browseVocal
+    case "folk", "singer/songwriter", "traditional folk": return .browseFolk
+    case "stage & screen", "soundtrack", "soundtracks", "film music": return .browseFilm
+    case "country", "americana", "bluegrass": return .browseCountry
+    case "jazz instrument", "saxophone jazz": return .browseGenres
+    case "swing", "big band", "drum jazz": return .browseSwing
+    case "vocal jazz", "jazz vocal", "standards": return .browseVocal
+    case "contemporary jazz", "smooth jazz": return .browseKeys
+    case "cool", "cool jazz", "west coast jazz": return .browseCool
+    case "blues", "electric blues": return .browseBlues
+    case "electronic", "electronica", "techno", "house": return .browseElectronic
+    case "rap", "hip-hop", "hip hop": return .browseHipHop
+    case "r&b", "soul", "funk": return .browseSoul
+    case "latin", "latin jazz", "salsa", "bossa nova": return .browseLatin
+    case "reggae", "dub", "ska": return .browseReggae
+    case "easy listening", "piano", "piano jazz", "keyboard": return .browsePiano
+    case "religious", "gospel", "organ", "choral": return .browseOrgan
+    case "children's", "children’s", "children's music": return .browseChildren
+    case "new age", "ambient": return .browseAmbient
+    case "comedy/spoken", "spoken word", "comedy": return .browseSpoken
+    case "holiday", "christmas": return .browseHoliday
+    case "metal", "heavy metal", "hard rock": return .browseMetal
+    case "dance", "disco": return .browseDance
+    case "fusion", "jazz fusion", "bass jazz": return .browseBass
+    case "orchestral", "symphony", "brass": return .browseOrchestra
+    default: return nil
+    }
+  }
 }
 
 struct BrowseArtwork: View {
@@ -31,31 +69,63 @@ struct BrowseArtwork: View {
     let pixels = thumbnail ? ArtworkCache.thumbnailPixels : ArtworkCache.gridPixels
     let data = store.imageData(for: item.imageKey, pixels: pixels)
     let corner: CGFloat = thumbnail ? 6 : 12
+    let image = data.flatMap { UIImage(data: $0) }
     Group {
-      switch presentation {
-      case .media:
-        CoverArt(title: item.title, image: data, corner: corner)
-      case .explore, .library:
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        let image = data.flatMap { UIImage(data: $0) }
-        Color.clear.overlay {
-          (image.map { Image(uiImage: $0) } ?? Image(.browseDestination(item.listedTitle)))
-            .resizable()
-            .scaledToFill()
-        }
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(Palette.hairline) }
-      case .people:
-        if let data, let portrait = UIImage(data: data) {
+      if presentation == .people {
+        if let image {
           Color.clear
-            .overlay { Image(uiImage: portrait).resizable().scaledToFill() }
+            .overlay { Image(uiImage: image).resizable().scaledToFill() }
             .clipShape(Circle())
         } else {
           BrowseMonogram(name: item.listedTitle)
         }
+      } else {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        Color.clear.overlay {
+          if let image {
+            Image(uiImage: image).resizable().scaledToFill()
+          } else if let cover {
+            Image(cover).resizable().scaledToFill()
+          } else {
+            BrowsePrint(title: item.listedTitle)
+          }
+        }
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Palette.hairline) }
       }
     }
     .accessibilityHidden(true)
+  }
+
+  private var cover: ImageResource? {
+    switch presentation {
+    case .explore, .library: .browseDestination(item.listedTitle)
+    case .genres: .genreCover(item.listedTitle)
+    case .people, .media: nil
+    }
+  }
+}
+
+// Unlike Swift's hashValue, this keeps the same colours after relaunching.
+private func artworkSeed(_ value: String) -> UInt {
+  value.utf8.reduce(0) { ($0 &* 31) &+ UInt($1) }
+}
+
+/// Abstract sleeves for unrecognised styles and other entries without cover art.
+private struct BrowsePrint: View {
+  let title: String
+
+  private static let prints: [ImageResource] = [
+    .browseRings, .browseCollage, .browseRhythm, .browseWave,
+  ]
+
+  var body: some View {
+    let seed = artworkSeed(title)
+    Image(Self.prints[Int(seed % UInt(Self.prints.count))])
+      .resizable()
+      .scaledToFill()
+      .rotationEffect(.degrees(Double((seed >> 4) % 4) * 90))
+      .hueRotation(.degrees(Double((seed >> 8) % 12) * 30))
   }
 }
 
@@ -67,8 +137,7 @@ private struct BrowseMonogram: View {
   ]
 
   var body: some View {
-    // Keep each person's colour stable across launches and changes in sort order.
-    let hash = name.utf8.reduce(0) { ($0 &* 31) &+ UInt($1) }
+    let hash = artworkSeed(name)
     let color = Color(hex: Self.colors[Int(hash % UInt(Self.colors.count))])
     Circle()
       .fill(LinearGradient(colors: [color, color.mix(with: .black, by: 0.45)],

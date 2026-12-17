@@ -157,6 +157,23 @@ struct BrowsePageTests {
     #expect(page.presentation(hierarchy: title.lowercased(), itemKey: "person", openChild: nil) == .media)
   }
 
+  @Test(arguments: ["browse", "genres"])
+  func genreMenusPreserveArtistAndAlbumLists(hierarchy: String) {
+    let key = hierarchy == "browse" ? "root-genres" : nil
+    let genres = BrowsePage(title: "Genres", items: [node("Jazz", itemKey: "jazz")])
+    #expect(genres.presentation(hierarchy: hierarchy, itemKey: key, openChild: nil) == .genres)
+
+    let menu = BrowsePage(title: "Cool", items: [
+      node("Play Genre", itemKey: "play"), node("Artists", itemKey: "artists"),
+      node("Albums", itemKey: "albums"),
+    ])
+    #expect(menu.presentation(hierarchy: hierarchy, itemKey: "cool", openChild: nil) == .genres)
+    let artists = BrowsePage(title: "Artists", items: [node("Miles Davis", itemKey: "miles")])
+    #expect(artists.presentation(hierarchy: hierarchy, itemKey: "artists", openChild: nil) == .people)
+    let albums = BrowsePage(title: "Albums", items: [node("Jazz", itemKey: "album")])
+    #expect(albums.presentation(hierarchy: hierarchy, itemKey: "albums", openChild: nil) == .media)
+  }
+
   @Test("finds the key for a named row")
   func findsNamedChild() {
     #expect(root.itemKey(forChildTitled: "Library") == "k-library")

@@ -415,6 +415,22 @@ extension MockStore {
       return demoBrowsePage(hierarchy: "albums", itemKey: nil, input: input)
     }
 
+    if (hierarchy == "genres" && itemKey == nil) || itemKey == "browse-root-Genres" {
+      return demoGenres(hierarchy: hierarchy, parent: nil)
+    }
+    if let itemKey, itemKey.hasPrefix("genre:") {
+      return demoGenres(hierarchy: hierarchy, parent: String(itemKey.dropFirst("genre:".count)))
+    }
+    if itemKey == "genre-albums" {
+      return demoBrowsePage(hierarchy: "albums", itemKey: nil, input: nil)
+    }
+    if itemKey == "genre-artists" {
+      return BrowsePage(title: "Artists", items: ["Bill Evans", "John Coltrane", "Miles Davis"].map { name in
+        BrowseNode(id: name, title: name, symbol: "person", actions: [], isPrompt: false,
+                   children: [], itemKey: name, hierarchy: hierarchy, hint: "list")
+      })
+    }
+
     if (hierarchy == "composers" && itemKey == nil) || itemKey == "library-Composers" {
       let names = [
         "Abel Carlevaro", "Abner Doolittle", "Abner Silver", "Adam Ant", "Adam Clayton",
@@ -519,6 +535,39 @@ extension MockStore {
         )
       }
     )
+  }
+
+  private func demoGenres(hierarchy: String, parent: String?) -> BrowsePage {
+    let styles: [(String, Int, Int)]
+    switch parent {
+    case nil:
+      styles = [
+        ("Classical", 231, 170), ("Pop/Rock", 171, 246), ("Jazz", 60, 61), ("International", 48, 45),
+        ("Vocal", 28, 37), ("Folk", 28, 48), ("Stage & Screen", 23, 12), ("Country", 17, 24),
+        ("Blues", 15, 9), ("R&B", 12, 19), ("Electronic", 8, 6), ("Latin", 7, 8),
+      ]
+    case "Jazz":
+      styles = [
+        ("Jazz Instrument", 23, 12), ("Swing", 15, 6), ("Vocal Jazz", 15, 27),
+        ("Contemporary Jazz", 8, 12), ("Cool", 8, 4), ("Fusion", 6, 3), ("Post-Bop", 4, 7),
+      ]
+    default:
+      styles = []
+    }
+    var items: [BrowseNode] = []
+    if parent != nil {
+      items = ["Play Genre", "Artists", "Albums"].map { title in
+        BrowseNode(id: title, title: title, symbol: "folder", actions: [], isPrompt: false,
+                   children: [], itemKey: "genre-\(title.lowercased())", hierarchy: hierarchy,
+                   hint: title == "Play Genre" ? "action" : "list")
+      }
+    }
+    items += styles.map { title, artists, albums in
+      BrowseNode(id: title, title: title, subtitle: "\(artists) Artists, \(albums) Albums",
+                 symbol: "folder", actions: [], isPrompt: false, children: [],
+                 itemKey: "genre:\(title)", hierarchy: hierarchy, hint: "list")
+    }
+    return BrowsePage(title: parent ?? "Genres", items: items)
   }
 }
 #endif

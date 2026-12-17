@@ -30,8 +30,8 @@ struct RegularBrowseView: View {
       [GridItem(.adaptive(minimum: 300), spacing: 28)]
     case .library:
       [GridItem(.adaptive(minimum: 206, maximum: 280), spacing: 22)]
-    case .explore, .media:
-      [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 22)]
+    case .explore, .genres, .media:
+      [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 22, alignment: .topLeading)]
     }
   }
 
@@ -235,7 +235,7 @@ struct RegularBrowseView: View {
       BrowseArtwork(item: child, presentation: presentation)
         .aspectRatio(presentation == .library ? 4 / 3 : 1, contentMode: .fit)
         .overlay(alignment: .bottomTrailing) {
-          if playIndicator {
+          if playIndicator && !(presentation == .genres && child.isPlayGenre) {
             Image(systemName: "play.fill")
               .font(.caption.weight(.bold))
               .frame(width: 34, height: 34)
