@@ -28,8 +28,9 @@ final class MockStore {
   var searchSegment: SearchSegment = .ai
   #if os(iOS)
   @ObservationIgnored private var searchPlayback: SearchTrackPlayback?
+  private(set) var restoredSearch: RecentMusicSearch?
   #if DEBUG
-  let catalogue = CatalogueStore(defaults: MockStore.wantsDemoContent ? nil : .standard)
+  let catalogue = CatalogueStore(defaults: MockStore.wantsDemoContent ? MockStore.demoSearchDefaults : .standard)
   #else
   let catalogue = CatalogueStore()
   #endif
@@ -39,6 +40,7 @@ final class MockStore {
       guard aiQuery != oldValue else { return }
       #if os(iOS)
       cancelAISearch()
+      restoredSearch = nil
       catalogue.result = nil
       #endif
       aiSearchContext = nil
@@ -54,6 +56,7 @@ final class MockStore {
       guard oldValue != discoveryMode else { return }
       #if os(iOS)
       cancelAISearch()
+      restoredSearch = nil
       catalogue.result = nil
       #endif
       discoveryResponse = nil
@@ -636,9 +639,42 @@ final class MockStore {
     }
   }
 
-  func runAISearch(discoveryOnly: Bool = false) {
+  #if os(iOS)
+  func openRecentSearch(_ entry: RecentMusicSearch) {
+    guard !aiPlaying, !aiLoading else { return }
+    let scope = siriMusicBridgeScope
+    catalogue.configure(bridge: scope)
+    guard catalogue.recent.contains(where: { $0.id == entry.id }) else { return }
+    cancelAISearch()
+    aiQuery = entry.query
+    discoveryMode = entry.mode
+    aiError = nil
+    // Keep the list visible during local I/O. Only a miss needs the search screen.
+    aiSearchTask = Task {
+      let saved = await catalogue.reopen(entry)
+      guard !Task.isCancelled, siriMusicBridgeScope == scope else { return }
+      aiSearchTask = nil
+      guard let saved else {
+        guard catalogue.recent.contains(where: { $0.id == entry.id }) else { return }
+        runAISearch(discoveryOnly: entry.discoveryOnly, refresh: true)
+        return
+      }
+      restoredSearch = entry
+      switch saved {
+      case .catalogue(let result):
+        catalogue.result = result
+      case .discovery(let response, let context):
+        aiSearchContext = context
+        discoveryResponse = response
+      }
+    }
+  }
+  #endif
+
+  func runAISearch(discoveryOnly: Bool = false, refresh: Bool = false) {
     let query = aiQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty, !aiLoading, !aiPlaying else { return }
+    aiSearchTask?.cancel()
     let searchContext = CapsuleSearchContext(query: query)
     aiSearchContext = nil
     aiLoading = true
@@ -646,8 +682,12 @@ final class MockStore {
     aiResults = []
     discoveryResponse = nil
     #if os(iOS)
+    let refreshing = refresh || restoredSearch != nil
+    restoredSearch = nil
     catalogue.configure(bridge: siriMusicBridgeScope)
     catalogue.result = nil
+    #else
+    let refreshing = false
     #endif
     let mode = discoveryMode
     let scope = siriMusicBridgeScope
@@ -658,13 +698,15 @@ final class MockStore {
       defer {
         if aiSearchID == id {
           aiLoading = false
+          aiSearchTask = nil
           #if os(iOS)
           catalogue.checking = false
           #endif
         }
       }
       do {
-        if try await playSearchCommand(query) { return }
+        // Opening history is read-only, even if a room now matches the query.
+        if !refreshing, try await playSearchCommand(query) { return }
         #if os(tvOS)
         let items = try await AIMusicSearch.search(query, using: client.aiSearch)
         guard aiSearchID == id, isCurrentAIQuery(query) else { return }
@@ -676,7 +718,7 @@ final class MockStore {
           let key = mode.rawValue + "|" + CatalogueSearch.key(query)
           catalogue.checking = true
           let match: CatalogueResult?
-          if let cached = catalogue.cached(key) {
+          if !refreshing, let cached = catalogue.cached(key) {
             match = cached
           } else {
             match = await withBrowseSession {
@@ -693,7 +735,7 @@ final class MockStore {
           guard aiSearchID == id, !Task.isCancelled, siriMusicBridgeScope == scope else { return }
           catalogue.checking = false
           if let match {
-            catalogue.remember(query)
+            catalogue.remember(query, mode: mode, results: .catalogue(match))
             catalogue.show(match, key: key)
             return
           }
@@ -702,7 +744,7 @@ final class MockStore {
         guard aiSearchID == id, isCurrentAIQuery(query), discoveryMode == mode, siriMusicBridgeScope == scope
         else { return }
         aiSearchContext = searchContext
-        catalogue.remember(query)
+        catalogue.remember(query, mode: mode, discoveryOnly: discoveryOnly, results: .discovery(response, searchContext))
         discoveryResponse = response
         #endif
       } catch RoonAPIError.missingOpenAI {
@@ -717,7 +759,7 @@ final class MockStore {
 
   /// Stops waiting for a search and discards its result. The query is kept for editing.
   func cancelAISearch() {
-    guard aiLoading else { return }
+    guard aiLoading || aiSearchTask != nil else { return }
     aiSearchID += 1
     #if os(iOS)
     catalogue.checking = false
@@ -749,19 +791,35 @@ final class MockStore {
 
   func playDiscoveryResults(_ results: [MusicDiscoveryResult], workOnly: Bool = false) {
     let playable = results.filter(\.canPlay)
-    guard !playable.isEmpty, !aiPlaying else { return }
+    guard !playable.isEmpty, !aiPlaying, !browsePlayback.isRunning else { return }
     guard let zone = zones.first(where: { $0.id == selectedZoneId }) else {
       aiError = "Choose an available room before playing."
       return
     }
     let scope = siriMusicBridgeScope
+    #if os(iOS)
+    let restored = restoredSearch != nil
+    #else
+    let restored = false
+    #endif
     let requestedAt = Date()
     aiPlaying = true
     aiError = nil
     Task {
       defer { aiPlaying = false }
       do {
-        let playback = try await client.playDiscovery(ids: playable.map(\.id), zoneId: zone.id, workOnly: workOnly)
+        let playback = try await MusicDiscoveryPlayback.play(playable, workOnly: workOnly, restored: restored) {
+          try await client.playDiscovery(ids: playable.map(\.id), zoneId: zone.id, workOnly: workOnly)
+        } resolve: { path in
+          guard siriMusicBridgeScope == scope else { throw SiriMusicError.expiredSelection }
+          return try await client.importCinemaMusic(path, zoneId: zone.id)
+        } playAlbum: { path in
+          guard siriMusicBridgeScope == scope else { throw SiriMusicError.expiredSelection }
+          try await client.playHistoryMusic(path, zoneId: zone.id, action: "Play Now")
+        } playTracks: { tracks in
+          guard siriMusicBridgeScope == scope else { throw SiriMusicError.expiredSelection }
+          return try await client.playSavedDiscoveryTracks(zoneId: zone.id, tracks: tracks)
+        }
         guard siriMusicBridgeScope == scope else { throw SiriMusicError.expiredSelection }
         resumeSync()
         try await confirmSiriPlayback(zone: zone, tracks: playback.tracks.map(\.suggestedTrack), requestedAt: requestedAt)
@@ -1364,6 +1422,8 @@ final class MockStore {
 
   #if os(iOS)
   func loadSearchAlbum(_ path: CinemaMusicPath) async throws -> [CapsuleTrack] {
+    if let saved = catalogue.result?.cachedTracks(for: path) { return saved }
+    let resultID = catalogue.result?.id
     #if DEBUG
     if Self.wantsDemoContent {
       let titles = ["So What", "Freddie Freeloader", "Blue in Green", "All Blues", "Flamenco Sketches"]
@@ -1374,7 +1434,11 @@ final class MockStore {
       }
     }
     #endif
-    return try await client.importCinemaMusic(path, zoneId: nil)
+    let tracks = try await client.importCinemaMusic(path, zoneId: nil)
+    if let resultID, !Task.isCancelled {
+      catalogue.rememberAlbum(tracks, path: path, resultID: resultID)
+    }
+    return tracks
   }
 
   func performSearchTrackAction(

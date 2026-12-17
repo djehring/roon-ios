@@ -176,6 +176,7 @@ targets:
       - path: RoonRemote/AIMusicSearch.swift
       - path: RoonRemote/MusicDiscovery.swift
       - path: RoonRemote/CatalogueSearch.swift
+      - path: RoonRemote/RecentMusicSearch.swift
       - path: RoonRemote/MusicRequestInterpreter.swift
       - path: Shared/PlayRequest.swift
       - path: RoonRemote/Cinema/CinemaMusic.swift

@@ -27,10 +27,8 @@ the selected path again on the bridge. Shuffle uses Roon’s own
 Play Artist action when available. Queueing a discovery selection adds its
 tracks in order and stops on an error, reporting how many were added.
 
-The app caches up to 20 direct results in memory for five minutes. Only
-descriptive paths and metadata are cached, never browse keys. The last ten
-searches and favourite artists are stored locally per bridge. Clear removes
-the recent queries. Tap an artist’s heart again to remove the favourite.
+The app caches up to 20 direct results in memory for five minutes. Tap an
+artist’s heart again to remove the favourite.
 
 After the first results appear, the app sends the matched artist name to
 Apple’s UK iTunes Search catalogue over HTTPS for optional dates and single/EP
@@ -38,6 +36,22 @@ labels. Roon supplies the artwork and all playable items. Unknown formats stay
 in the album grid and conflicting years are omitted. A failed metadata lookup
 does not block browsing. Tracks mode, descriptive queries and unmatched
 requests use the verified search below.
+
+## Recent searches
+
+On iPhone and iPad, the last ten searches are kept locally for each bridge.
+Tap a recent search to reopen its saved results for up to 14 days after the
+search completed, even after restarting the app. Reopening moves it to the top
+without extending that deadline. **Search again** runs a fresh lookup in the
+original mode. **Clear** removes the history and saved results for that bridge
+and leaves favourite artists in place.
+
+The app saves verified Roon paths, track order, complete-work selections and
+the original Cinema context. Direct catalogue searches also retain the last
+ten album track lists loaded per search. Artwork uses its own cache. If the app
+has only the query text from an older version, the search had no playable
+matches, or the cached file has expired or disappeared, tapping the query
+runs the search again. Opening a recent search never starts playback.
 
 ## Search behaviour
 
@@ -62,9 +76,9 @@ requests use the verified search below.
 
 ## Playback
 
-Results have server-generated IDs scoped to the paired client, expire after 30 minutes, and are lost on bridge restart. Playback refreshes and validates the saved Roon paths, metadata and ordered contents before modifying the selected room's queue. Roon browse item keys are not persisted. A changed or expired recording asks the user to search again.
+Live results use server-generated IDs scoped to the paired client. These expire after 30 minutes or a bridge restart. Reopened results use saved Roon paths directly. A live request can also use those paths if the bridge explicitly rejects an expired ID before playback. No other playback failure triggers a second attempt.
 
-Whole albums use Roon's album action; work-only and track selections use their verified track paths. Shuffle is disabled to preserve section order. Concurrent discovery play requests in the same room are rejected. The iOS screen waits for a fresh Roon playing event matching the selected music before navigating to Now Playing. Errors leave the search results visible.
+Playback checks each selected recording’s metadata and ordered contents against Roon before modifying the room’s queue. Temporary browse keys are never saved. Changed recordings require a fresh search. Whole albums use Roon’s album action. Saved track and work selections use the same path-based playback as Cinema, with shuffle disabled to preserve section order. The iOS screen waits for a fresh Roon playing event matching the selected music before navigating to Now Playing. Errors leave the search results visible.
 
 Create Cinema preserves the verified recording paths and artwork for the chosen tracks or album.
 

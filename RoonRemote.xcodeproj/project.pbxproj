@@ -144,6 +144,7 @@
 		7AC09ED290AD85F22720EB1C /* ProgressScrubber.swift in Sources */ = {isa = PBXBuildFile; fileRef = F28ACBD8B098DE0793438E9D /* ProgressScrubber.swift */; };
 		7ADAC6D0BD6135D71E850C95 /* CapsuleOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B4E039679FAC978E8045E67 /* CapsuleOptions.swift */; };
 		7B9E44D0C5D74401825DB68D /* WatchSnapshotDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C571D360B184E39E41B2CC3 /* WatchSnapshotDeliveryTests.swift */; };
+		7BC20255E7C589BE4933F798 /* RecentMusicSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C232407200A018F2E56C2A04 /* RecentMusicSearchTests.swift */; };
 		7C9F6032D7477422E1D2CC5D /* WatchPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C593B07F14E89605669C1AD /* WatchPayload.swift */; };
 		7DE53833F765398CD72293F2 /* EventLiveness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3637FC30A7CEA8D4AB2AF738 /* EventLiveness.swift */; };
 		7E49BAF649BF0680B737A327 /* EventLiveness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3637FC30A7CEA8D4AB2AF738 /* EventLiveness.swift */; };
@@ -293,8 +294,10 @@
 		F798550922D3C20CFC3279E9 /* Sidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFE2DD36CBC62B27BC389F4 /* Sidebar.swift */; };
 		F93BB67BAF92BF868B82159D /* RoonNowPlayingAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0790FF8D94CB3CE34A8983CE /* RoonNowPlayingAttributes.swift */; };
 		FA1E67A016B91BF7EEEA24A1 /* Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23BEADFB2D74AE470C4AE825 /* Layout.swift */; };
+		FAF4FDF824DE69FDE500255F /* RecentMusicSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0F502C235F299C6B257D3C /* RecentMusicSearch.swift */; };
 		FBF67225AB0CC91ED99F9D98 /* QueueRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC338DCB0FEC9D8DFCBD55C /* QueueRouting.swift */; };
 		FCF90EE4B200686F0912144B /* RoonRemoteWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 30ABB364B1542E468D9C63B0 /* RoonRemoteWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		FDFDD61A90779C7571D2550C /* RecentMusicSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0F502C235F299C6B257D3C /* RecentMusicSearch.swift */; };
 		FED04406214AECFD63D7A19C /* CapsuleSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 037D88745DBE2065752AA96F /* CapsuleSetupView.swift */; };
 		FF2A79EE67D18539E3516F83 /* MusicDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEDEE8B3A079C6680DFE6A06 /* MusicDiscovery.swift */; };
 		FF4A951C2C5315B57FB20162 /* NowPlayingBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356074E80454A0C488C908E2 /* NowPlayingBridge.swift */; };
@@ -440,6 +443,7 @@
 		59914B965DB3C4B59D2BEAA7 /* CinemaMusicEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinemaMusicEditor.swift; sourceTree = "<group>"; };
 		5B402678CF4A414C085AB54C /* ZoneTrackSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneTrackSelectionTests.swift; sourceTree = "<group>"; };
 		5BC4AC2E11EB8F64A300EF5C /* PlaybackAdjustmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackAdjustmentTests.swift; sourceTree = "<group>"; };
+		5E0F502C235F299C6B257D3C /* RecentMusicSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentMusicSearch.swift; sourceTree = "<group>"; };
 		5E5ECA4442E4B6C31F238948 /* HistoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryModels.swift; sourceTree = "<group>"; };
 		5FE2288D8E5C5EF0FAA8B6D4 /* TVNowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVNowPlayingView.swift; sourceTree = "<group>"; };
 		6184800FAE2952A1B0DC2D27 /* RoomPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomPresentation.swift; sourceTree = "<group>"; };
@@ -507,6 +511,7 @@
 		BED93E98B83E8A8835F39546 /* CinemaMusicImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinemaMusicImport.swift; sourceTree = "<group>"; };
 		C147FF5AA2C589E26A57950A /* MusicDiscoveryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicDiscoveryUITests.swift; sourceTree = "<group>"; };
 		C1E8EA2D7AE3BD1166E2239B /* HistoryDemoClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryDemoClient.swift; sourceTree = "<group>"; };
+		C232407200A018F2E56C2A04 /* RecentMusicSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentMusicSearchTests.swift; sourceTree = "<group>"; };
 		C256E568C1357BBC4ECC5B69 /* RoonLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoonLiveActivity.swift; sourceTree = "<group>"; };
 		C49BA4564B322C892A028BD9 /* BrowsePageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowsePageTests.swift; sourceTree = "<group>"; };
 		C5082362BA96FA4FB4159235 /* CoverScreensaverRemoteUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverScreensaverRemoteUITests.swift; sourceTree = "<group>"; };
@@ -640,6 +645,7 @@
 				F28ACBD8B098DE0793438E9D /* ProgressScrubber.swift */,
 				EDC338DCB0FEC9D8DFCBD55C /* QueueRouting.swift */,
 				98EC1B18319F044EE6619B3D /* QueueTimeline.swift */,
+				5E0F502C235F299C6B257D3C /* RecentMusicSearch.swift */,
 				2254F0E98B67DCA3883F2838 /* RegularBrowseView.swift */,
 				D6B7A798F03140A9DA5730F8 /* RegularNowPlayingView.swift */,
 				2FE78F9BC5159FB96527AFF5 /* RegularRoomsView.swift */,
@@ -693,6 +699,7 @@
 				5BC4AC2E11EB8F64A300EF5C /* PlaybackAdjustmentTests.swift */,
 				2F70D57127C09E4A0FBDD6A2 /* QueueRoutingTests.swift */,
 				F1EEC0D1CEE4090FB440D4F6 /* QueueTimelineTests.swift */,
+				C232407200A018F2E56C2A04 /* RecentMusicSearchTests.swift */,
 				2C5A3D718D511236A8996A25 /* RoomPresentationTests.swift */,
 				E7E1D15DAA5AC9663B2868BE /* SearchSelectionTests.swift */,
 				F3EADAD75C42917803E7433E /* SidebarSelectionTests.swift */,
@@ -1284,6 +1291,8 @@
 				505425BC9AF914974F327171 /* QueueRoutingTests.swift in Sources */,
 				5F05823BD86BCFCA73DC4F85 /* QueueTimeline.swift in Sources */,
 				D7423257682A160A6DA09E74 /* QueueTimelineTests.swift in Sources */,
+				FAF4FDF824DE69FDE500255F /* RecentMusicSearch.swift in Sources */,
+				7BC20255E7C589BE4933F798 /* RecentMusicSearchTests.swift in Sources */,
 				364F89B894D007F27CBBB811 /* RoomPresentation.swift in Sources */,
 				859441421881ACD294352C78 /* RoomPresentationTests.swift in Sources */,
 				1D4C1B9D6D757FEF47EE7DB9 /* RoonAPIModels.swift in Sources */,
@@ -1412,6 +1421,7 @@
 				7AC09ED290AD85F22720EB1C /* ProgressScrubber.swift in Sources */,
 				54C29928665633135687FD19 /* QueueRouting.swift in Sources */,
 				76C977C1C234A31F6F0DC618 /* QueueTimeline.swift in Sources */,
+				FDFDD61A90779C7571D2550C /* RecentMusicSearch.swift in Sources */,
 				1D51A3E3481F5F363FD8DC04 /* RegularBrowseView.swift in Sources */,
 				B73EBC27D6282D064D90FE48 /* RegularNowPlayingView.swift in Sources */,
 				B3F1A9FEED87FDC267626CF7 /* RegularRoomsView.swift in Sources */,

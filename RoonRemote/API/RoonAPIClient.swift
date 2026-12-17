@@ -452,12 +452,23 @@ final class RoonAPIClient: CinemaClient, HistoryClient, @unchecked Sendable {
   }
 
   func playCinemaTracks(zoneId: String, tracks: [CapsuleTrack]) async throws -> [SuggestedTrackPayload] {
+    try await playLocatedTracks(zoneId: zoneId, tracks: tracks, using: session)
+  }
+
+  func playSavedDiscoveryTracks(zoneId: String, tracks: [CapsuleTrack]) async throws -> [SuggestedTrackPayload] {
+    // The bridge resolves each path in order. Allow the same time as live discovery.
+    try await playLocatedTracks(zoneId: zoneId, tracks: tracks, using: discoverySession)
+  }
+
+  private func playLocatedTracks(
+    zoneId: String, tracks: [CapsuleTrack], using session: URLSession
+  ) async throws -> [SuggestedTrackPayload] {
     struct Input: Encodable { let zoneId: String; let tracks: [CapsuleTrack]; let cinema = true }
     let clientId = try requireClient()
     var request = try rawRequest(path: "/api/\(clientId)/play-tracks", method: "POST")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try JSONEncoder().encode(Input(zoneId: zoneId, tracks: tracks))
-    let (bytes, response) = try await data(for: request)
+    let (bytes, response) = try await data(for: request, using: session)
     try throwIfNeeded(response, data: bytes)
     return try decoder.decode([SuggestedTrackPayload].self, from: bytes)
   }

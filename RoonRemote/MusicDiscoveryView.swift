@@ -94,7 +94,9 @@ struct AISearchView: View {
             .accessibilityIdentifier("discovery-query")
             .disabled(store.aiPlaying)
           if !store.aiQuery.isEmpty {
-            Button { store.aiQuery = ""; queryFocused = true } label: {
+            // Keep the keyboard out of the way when returning to Recent searches.
+            // Clearing while editing leaves the field focused.
+            Button { store.aiQuery = "" } label: {
               Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.secondary)
                 .frame(width: 30, height: 44)
             }.accessibilityLabel("Clear search").disabled(store.aiPlaying)
@@ -125,6 +127,18 @@ struct AISearchView: View {
         }.pickerStyle(.segmented).disabled(store.aiLoading || store.aiPlaying)
           .accessibilityIdentifier("discovery-mode")
       }
+      if let saved = store.restoredSearch, !queryFocused {
+        HStack {
+          Text("Saved \(saved.savedAt, format: .dateTime.day().month().hour().minute())")
+            .foregroundStyle(Palette.secondary)
+          Spacer()
+          Button {
+            store.runAISearch(discoveryOnly: saved.discoveryOnly)
+          } label: {
+            Label("Search again", systemImage: "arrow.clockwise")
+          }.disabled(store.aiPlaying || store.browsePlayback.isRunning)
+        }.font(.footnote)
+      }
     }.padding(.horizontal)
   }
 
@@ -149,17 +163,22 @@ struct AISearchView: View {
             Spacer()
             Button("Clear") { catalogue.clearRecent() }.font(.footnote)
           }
-          ForEach(catalogue.recent, id: \.self) { query in suggestion(query, symbol: "clock") }
+          ForEach(catalogue.recent) { entry in suggestion(entry.query, symbol: "clock", recent: entry) }
         }
       }.padding()
     }.scrollDismissesKeyboard(.interactively)
   }
 
-  private func suggestion(_ query: String, symbol: String) -> some View {
+  private func suggestion(_ query: String, symbol: String, recent: RecentMusicSearch? = nil) -> some View {
     Button {
-      store.discoveryMode = .auto
-      store.aiQuery = query
-      search()
+      queryFocused = false
+      if let recent {
+        store.openRecentSearch(recent)
+      } else {
+        store.discoveryMode = .auto
+        store.aiQuery = query
+        store.runAISearch()
+      }
     } label: {
       HStack(spacing: 12) {
         Image(systemName: symbol).foregroundStyle(Palette.accent).frame(width: 26)

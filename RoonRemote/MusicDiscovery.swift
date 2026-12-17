@@ -77,6 +77,52 @@ struct MusicDiscoveryResponse: Codable {
 
 struct MusicDiscoveryPlayback: Decodable {
   var tracks: [CapsuleTrack]
+
+  /// The bridge forgets discovery IDs after 30 minutes or a restart. Its
+  /// import and playback routes can still resolve the descriptive Roon paths.
+  @MainActor
+  static func play(
+    _ results: [MusicDiscoveryResult], workOnly: Bool, restored: Bool,
+    live: () async throws -> Self,
+    resolve: (CinemaMusicPath) async throws -> [CapsuleTrack],
+    playAlbum: (CinemaMusicPath) async throws -> Void,
+    playTracks: ([CapsuleTrack]) async throws -> [SuggestedTrackPayload]
+  ) async throws -> Self {
+    if !restored {
+      do { return try await live() }
+      catch RoonAPIError.httpStatus(409, "These results have expired. Please search again.") {
+        // This specific rejection precedes any queue change. Never retry a
+        // timeout, a lost response, or another playback failure.
+      }
+    }
+
+    let changed = RoonAPIError.browseAction("This recording has changed in Roon. Please search again.")
+    guard !results.isEmpty, results.allSatisfy({ workOnly ? $0.canPlayWork : $0.canPlay }) else {
+      throw changed
+    }
+    // As in live discovery, check all recordings and their order before
+    // touching the room. Entry IDs are regenerated on every import.
+    for result in results {
+      guard let path = result.path ?? result.tracks.first?.roonPath else { throw changed }
+      let current = try await resolve(path)
+      guard current.count == result.tracks.count, zip(current, result.tracks).allSatisfy({ actual, saved in
+        RoonDisplayText.format(actual.track) == saved.track &&
+          RoonDisplayText.format(actual.artist) == saved.artist &&
+          RoonDisplayText.format(actual.album) == saved.album
+      }) else { throw changed }
+    }
+    try Task.checkCancellation()
+    let tracks = results.flatMap { workOnly ? $0.workTracks : $0.tracks }
+    if !workOnly, results.count == 1, results[0].isAlbum, let path = results[0].path {
+      try await playAlbum(path)
+    } else {
+      let missing = try await playTracks(tracks)
+      guard missing.isEmpty else {
+        throw RoonAPIError.browseAction("Roon couldn’t play \(missing.count) of \(tracks.count) tracks. Please search again.")
+      }
+    }
+    return Self(tracks: tracks)
+  }
 }
 
 extension CapsuleTrack {

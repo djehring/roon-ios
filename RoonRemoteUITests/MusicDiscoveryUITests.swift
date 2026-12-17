@@ -93,4 +93,54 @@ final class MusicDiscoveryUITests: XCTestCase {
     XCTAssertEqual(app.textFields["discovery-query"].value as? String, "UK top ten from this week in 1985")
     XCTAssertTrue(app.buttons["Go"].isEnabled)
   }
+
+  @MainActor func testRecentSearchRestoresTheVerifiedWorkAndOriginalMode() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-roon-demo-store"]
+    app.launchEnvironment["ROON_DISCOVERY_PREVIEW"] = "recent"
+    app.launchEnvironment["ROON_SEARCH_PREVIEW_ID"] = UUID().uuidString
+    app.launch()
+    let query = app.buttons["Find recordings of Elgar’s Enigma Variations"]
+    XCTAssertTrue(query.waitForExistence(timeout: 12))
+    app.terminate()
+    app.launchEnvironment["ROON_DISCOVERY_PREVIEW"] = nil
+    app.launchEnvironment["ROON_SEARCH_PREVIEW_SEGMENT"] = "ai"
+    app.launchEnvironment["ROON_SEARCH_PREVIEW_EMPTY"] = "1"
+    app.launch()
+    XCTAssertTrue(query.waitForExistence(timeout: 12))
+    query.tap()
+    XCTAssertTrue(app.buttons["Play Enigma Variations only"].waitForExistence(timeout: 3))
+    XCTAssertTrue(app.buttons["Play album"].isEnabled)
+    XCTAssertTrue(app.buttons["Search again"].exists)
+    XCTAssertTrue(app.segmentedControls["discovery-mode"].buttons["Albums"].isSelected)
+    XCTAssertFalse(app.staticTexts["discovery-loading"].exists)
+    app.buttons["Details"].tap()
+    XCTAssertTrue(app.buttons["5. Enigma: Theme"].waitForExistence(timeout: 4))
+    app.buttons["Done"].tap()
+    app.buttons["Clear search"].tap()
+    XCTAssertTrue(query.waitForExistence(timeout: 3))
+    app.buttons["Clear"].tap()
+    XCTAssertFalse(query.exists)
+  }
+
+  @MainActor func testCanRefreshReopenedCatalogueResults() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-roon-demo-store"]
+    app.launchEnvironment["ROON_DISCOVERY_PREVIEW"] = "catalogue"
+    app.launch()
+    XCTAssertTrue(app.buttons["Go"].waitForExistence(timeout: 12))
+    app.buttons["Go"].tap()
+    let release = app.buttons["catalogue-release-Kind of Blue"]
+    XCTAssertTrue(release.waitForExistence(timeout: 5))
+    app.buttons["Clear search"].tap()
+    let recent = app.buttons["Miles Davis"]
+    XCTAssertTrue(recent.waitForExistence(timeout: 3))
+    recent.tap()
+    let refresh = app.buttons["Search again"]
+    XCTAssertTrue(refresh.waitForExistence(timeout: 3))
+    XCTAssertTrue(release.exists)
+    refresh.tap()
+    XCTAssertTrue(refresh.waitForNonExistence(timeout: 3))
+    XCTAssertTrue(release.waitForExistence(timeout: 5))
+  }
 }

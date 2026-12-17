@@ -105,7 +105,7 @@ struct CatalogueSearch {
   }
 }
 
-struct CatalogueEdition: Identifiable {
+struct CatalogueEdition: Identifiable, Codable {
   let title: String
   let credits: [String]
   let imageKey: String?
@@ -121,7 +121,7 @@ struct CatalogueEdition: Identifiable {
   }
 }
 
-struct CatalogueRelease: Identifiable {
+struct CatalogueRelease: Identifiable, Codable {
   let editions: [CatalogueEdition]
   var first: CatalogueEdition { editions[0] }
   var id: CinemaMusicPath { first.id }
@@ -129,16 +129,34 @@ struct CatalogueRelease: Identifiable {
   var single = false
 }
 
-struct CatalogueResult: Identifiable {
-  let id = UUID()
+struct CatalogueResult: Identifiable, Codable {
+  let id: UUID
   let artist: String?
   let portrait: String?
   let canShuffle: Bool
   var releases: [CatalogueRelease]
+  var enriched = false
+  private struct LoadedAlbum: Codable {
+    let path: CinemaMusicPath
+    let tracks: [CapsuleTrack]
+  }
+  private var loadedAlbums: [LoadedAlbum] = []
   var count: Int { releases.reduce(0) { $0 + $1.editions.count } }
   var lookupName: String? { artist ?? releases.first?.first.credits.first }
 
+  func cachedTracks(for path: CinemaMusicPath) -> [CapsuleTrack]? {
+    loadedAlbums.first { $0.path == path }?.tracks
+  }
+
+  mutating func cacheTracks(_ tracks: [CapsuleTrack], for path: CinemaMusicPath) {
+    // An artist can have hundreds of editions. Keep the full grid but only
+    // the last ten track lists loaded from it.
+    loadedAlbums.removeAll { $0.path == path }
+    loadedAlbums = [LoadedAlbum(path: path, tracks: tracks)] + loadedAlbums.prefix(9)
+  }
+
   init(artist: String?, portrait: String?, canShuffle: Bool, editions: [CatalogueEdition]) {
+    id = UUID()
     self.artist = artist
     self.portrait = portrait
     self.canShuffle = canShuffle
@@ -205,11 +223,17 @@ struct CatalogueMetadata: Decodable {
 @MainActor @Observable
 final class CatalogueStore {
   var result: CatalogueResult?
-  var recent: [String] = []
+  private(set) var recent: [RecentMusicSearch] = []
   var favourites: [String] = []
   var checking = false
   private let defaults: UserDefaults?
-  init(defaults: UserDefaults? = .standard) { self.defaults = defaults }
+  private let files: RecentSearchFiles
+  private var recentKey: String { "music.recent." + scope }
+
+  init(defaults: UserDefaults? = .standard, directory: URL = URL.cachesDirectory.appending(path: "MusicSearch")) {
+    self.defaults = defaults
+    files = RecentSearchFiles(directory: defaults == nil ? nil : directory)
+  }
 
   private var scope = ""
   private var cache: [String: (date: Date, result: CatalogueResult)] = [:]
@@ -221,19 +245,54 @@ final class CatalogueStore {
     result = nil
     cache.removeAll()
     metadata.removeAll()
-    recent = defaults?.stringArray(forKey: "music.recent." + scope) ?? []
+    if let data = defaults?.data(forKey: recentKey),
+       let saved = try? JSONDecoder().decode([RecentMusicSearch].self, from: data) {
+      recent = saved
+      for entry in recent where !entry.isFresh(at: Date()) { files.remove(entry.id) }
+    } else {
+      // Older versions kept just the query strings. Their first tap populates the cache.
+      recent = (defaults?.stringArray(forKey: recentKey) ?? []).map {
+        RecentMusicSearch(query: $0, savedAt: .distantPast)
+      }
+    }
     favourites = defaults?.stringArray(forKey: "music.favourites." + scope) ?? []
   }
 
-  func remember(_ query: String) {
-    recent.removeAll { CatalogueSearch.key($0) == CatalogueSearch.key(query) }
-    recent = [query] + recent.prefix(9)
-    defaults?.set(recent, forKey: "music.recent." + scope)
+  func remember(_ query: String, mode: MusicSearchMode, discoveryOnly: Bool = false,
+                results: RecentMusicSearch.Results, now: Date = Date()) {
+    let id: UUID
+    switch results {
+    case .catalogue(let result): id = result.id
+    case .discovery: id = UUID()
+    }
+    let entry = RecentMusicSearch(id: id, query: query, mode: mode, discoveryOnly: discoveryOnly, savedAt: now)
+    if results.hasPlayableMusic { files.save(results, for: entry.id) }
+    moveToFront(entry)
+  }
+
+  func reopen(_ entry: RecentMusicSearch, now: Date = Date()) async -> RecentMusicSearch.Results? {
+    guard recent.contains(where: { $0.id == entry.id }) else { return nil }
+    guard entry.isFresh(at: now) else { files.remove(entry.id); return nil }
+    guard let saved = await files.load(entry.id), saved.hasPlayableMusic,
+          !Task.isCancelled, recent.contains(where: { $0.id == entry.id }) else { return nil }
+    moveToFront(entry)
+    return saved
+  }
+
+  private func moveToFront(_ entry: RecentMusicSearch) {
+    let key = CatalogueSearch.key(entry.query)
+    let updated = [entry] + recent.filter { $0.id != entry.id && CatalogueSearch.key($0.query) != key }.prefix(9)
+    let retained = Set(updated.map(\.id))
+    for old in recent where !retained.contains(old.id) { files.remove(old.id) }
+    recent = updated
+    defaults?.set(try? JSONEncoder().encode(recent), forKey: recentKey)
   }
 
   func clearRecent() {
+    for entry in recent { files.remove(entry.id) }
     recent = []
-    defaults?.removeObject(forKey: "music.recent." + scope)
+    cache.removeAll()
+    defaults?.removeObject(forKey: recentKey)
   }
 
   func favourite(_ name: String) {
@@ -260,7 +319,7 @@ final class CatalogueStore {
   }
 
   func enrich(_ value: CatalogueResult) async {
-    guard let name = value.lookupName, !name.isEmpty else { return }
+    guard !value.enriched, let name = value.lookupName, !name.isEmpty else { return }
     let entries: [CatalogueMetadata]
     if let saved = metadata[name] { entries = saved }
     else {
@@ -270,13 +329,27 @@ final class CatalogueStore {
       metadata[name] = fetched
       entries = fetched
     }
-    guard result?.id == value.id else { return }
-    var updated = value
+    guard var updated = result, updated.id == value.id else { return }
     updated.releases = value.releases.map { CatalogueMetadata.enrich($0, with: entries) }
-    if let key = cache.first(where: { $0.value.result.id == value.id })?.key {
+    updated.enriched = true
+    updateCatalogue(updated)
+  }
+
+  func rememberAlbum(_ tracks: [CapsuleTrack], path: CinemaMusicPath, resultID: UUID) {
+    guard var updated = result, updated.id == resultID, !tracks.isEmpty,
+          tracks.allSatisfy({ $0.roonPath != nil }) else { return }
+    updated.cacheTracks(tracks, for: path)
+    updateCatalogue(updated)
+  }
+
+  private func updateCatalogue(_ updated: CatalogueResult) {
+    if let key = cache.first(where: { $0.value.result.id == updated.id })?.key {
       cache[key]?.result = updated
     }
     result = updated
+    if recent.contains(where: { $0.id == updated.id }) {
+      files.save(.catalogue(updated), for: updated.id)
+    }
   }
 }
 

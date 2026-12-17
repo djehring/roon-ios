@@ -158,6 +158,10 @@ device, or switch to Tracks for song suggestions. The camera beside the search
 field recognises album covers. Other requests still use verified AI discovery.
 Deploy the [matching bridge](docs/ai-music-discovery.md) before installing the app.
 
+On iPhone and iPad, **Recent searches** reopens saved results from the last
+ten searches per bridge for up to 14 days. Tap **Search again** for fresh
+results. Playback still needs a connection to Roon.
+
 Track story opens
 from Now Playing (Story chip) and also calls the bridge. Paste the OpenAI
 API key once in the web Settings. Those routes return HTTP 503 until a

@@ -8,6 +8,12 @@ extension MockStore {
     ProcessInfo.processInfo.arguments.contains("-roon-demo-store")
   }
 
+  /// Relaunch tests use a private history. Ordinary previews stay in memory.
+  static var demoSearchDefaults: UserDefaults? {
+    guard let id = ProcessInfo.processInfo.environment["ROON_SEARCH_PREVIEW_ID"] else { return nil }
+    return UserDefaults(suiteName: "demo.search." + id)
+  }
+
   static var wantsDemoOnboarding: Bool {
     ProcessInfo.processInfo.arguments.contains("-roon-demo-onboarding")
   }
@@ -218,7 +224,8 @@ extension MockStore {
       searchSegment = .ai
       selectedTab = .search
     }
-    if ProcessInfo.processInfo.environment["ROON_DISCOVERY_PREVIEW"] == "albums" {
+    let discoveryPreview = ProcessInfo.processInfo.environment["ROON_DISCOVERY_PREVIEW"]
+    if discoveryPreview == "albums" || discoveryPreview == "recent" {
       aiQuery = "Find recordings of Elgar’s Enigma Variations"
       aiSearchContext = CapsuleSearchContext(query: aiQuery)
       aiResults = []
@@ -234,6 +241,14 @@ extension MockStore {
             artist: "Vasily Petrenko, Royal Liverpool Philharmonic Orchestra", album: title,
             available: true, tracks: tracks, workTracks: Array(tracks.dropFirst(4)), workTitle: "Enigma Variations")
         ])
+      #if os(iOS)
+      if discoveryPreview == "recent", let discoveryResponse, let aiSearchContext {
+        catalogue.configure(bridge: siriMusicBridgeScope)
+        catalogue.remember(aiQuery, mode: .albums, results: .discovery(discoveryResponse, aiSearchContext),
+          now: Date().addingTimeInterval(-10 * 86400))
+        aiQuery = ""
+      }
+      #endif
       selectedTab = .search
       searchSegment = .ai
     }
