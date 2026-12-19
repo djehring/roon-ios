@@ -96,6 +96,9 @@ final class MockStore {
   var zones: [Zone] = []
   var queue: [QueueItem] = []
   private var queuesByZone: [String: [QueueItem]] = [:]
+  /// Latest outputs for every room, so switching rooms never shows the
+  /// previous room's outputs while waiting for the next zone event.
+  private var outputsByZone: [String: [Output]] = [:]
   var outputs: [Output] = []
   var library: [LibraryEntry]
   var discoveredBridges: [DiscoveredBridge] = []
@@ -346,6 +349,9 @@ final class MockStore {
     // Empty rather than the previous room's tracks: a stale queue reads as this
     // room's, which is worse than showing nothing until the event arrives.
     queue = queuesByZone[selectedZone.id] ?? []
+    outputs = outputsByZone[selectedZone.id] ?? []
+    groupedOutputIds = Set(outputs.map(\.id))
+    pendingGroupIds = groupedOutputIds
     showZonePicker = false
     publishWatchSnapshot()
   }
@@ -614,19 +620,19 @@ final class MockStore {
       showZonePanel = false
       return
     }
-    let currentIds = Set(outputs.map(\.id))
-    let desired = pendingGroupIds.union([main.id])
-    let removed = currentIds.subtracting(desired)
+    let plan = ZoneSelection.groupingPlan(
+      main: main.id, current: outputs.map(\.id), pending: pendingGroupIds
+    )
     Task {
-      if !removed.isEmpty {
-        let ungroup = ([main.id] + Array(removed)).compactMap(outputDescription(for:))
+      if !plan.ungroup.isEmpty {
+        let ungroup = plan.ungroup.compactMap(outputDescription(for:))
         try? await client.command([
           "type": "GROUP",
           "data": ["outputs": ungroup, "mode": "ungroup"],
         ])
       }
-      if desired.count > 1 {
-        let group = desired.compactMap(outputDescription(for:))
+      if plan.group.count > 1 {
+        let group = plan.group.compactMap(outputDescription(for:))
         if group.count > 1 {
           try? await client.command([
             "type": "GROUP",
@@ -2330,17 +2336,20 @@ final class MockStore {
     syncState = state.state
     bridgeVersion = client.version ?? bridgeVersion
     houseOutputs = state.outputs
-    let snapshot = ZoneSelection.reconcile(current: zones, selectedZoneId: selectedZoneId, state: state)
+    let snapshot = ZoneSelection.reconcile(
+      current: zones,
+      selectedZoneId: selectedZoneId,
+      state: state,
+      followOutputs: outputs.map(\.id)
+    )
     zones = snapshot.zones
     if state.state == .sync {
       let currentIds = Set(zones.map(\.id))
       queuesByZone = queuesByZone.filter { currentIds.contains($0.key) }
+      outputsByZone = outputsByZone.filter { currentIds.contains($0.key) }
       lastZoneEventAt = lastZoneEventAt.filter { currentIds.contains($0.key) }
     }
     if snapshot.selectedZoneId != selectedZoneId {
-      outputs = []
-      groupedOutputIds = []
-      pendingGroupIds = []
       NowPlayingDiagnostics.record("zone.selectionRecovered")
       selectZone(snapshot.selectedZoneId)
     }
@@ -2364,6 +2373,8 @@ final class MockStore {
     searchPlayback?.observe(zoneId: payload.zoneId, state: playback, track: incoming)
     #endif
     let previous = zones.first { $0.id == payload.zoneId }
+    let zoneOutputs = payload.outputs.map(Self.output(from:))
+    outputsByZone[payload.zoneId] = zoneOutputs
     let onSelectedZone = payload.zoneId == selectedZoneId
     let choice = ZoneTrackSelection.choose(
       incoming: incoming,
@@ -2393,7 +2404,7 @@ final class MockStore {
         holdPlaybackUntil = nil
         isPlaying = incomingPlaying
       }
-      outputs = payload.outputs.map(Self.output(from:))
+      outputs = zoneOutputs
       let group = ZoneSelection.group(
         incoming: Set(payload.outputs.map(\.outputId)),
         current: groupedOutputIds,
