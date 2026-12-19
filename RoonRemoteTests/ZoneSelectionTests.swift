@@ -98,4 +98,71 @@ struct ZoneSelectionTests {
     #expect(group.pending == ["sitting-room", "kitchen"])
     #expect(group.current == ["sitting-room", "kitchen"])
   }
+
+  // Recorded from the bridge: grouping Big Sitting Room with Kitchen removed
+  // both zones and created "Kitchen + 1" under a new zone ID.
+  private func groupedState() -> ApiStatePayload {
+    ApiStatePayload(
+      state: .sync,
+      zones: [
+        ZoneDescription(zoneId: "conservatory", displayName: "Conservatory"),
+        ZoneDescription(zoneId: "group", displayName: "Big Sitting Room + 1"),
+      ],
+      outputs: [
+        OutputDescription(displayName: "Big Sitting Room", zoneId: "group", outputId: "sitting-out"),
+        OutputDescription(displayName: "Conservatory", zoneId: "conservatory", outputId: "conservatory-out"),
+        OutputDescription(displayName: "Kitchen", zoneId: "group", outputId: "kitchen-out"),
+      ]
+    )
+  }
+
+  @Test("grouping follows the selected room into its new group zone")
+  func followsRoomIntoGroup() {
+    let snapshot = ZoneSelection.reconcile(
+      current: [], selectedZoneId: "sitting-room", state: groupedState(),
+      followOutputs: ["sitting-out"]
+    )
+    #expect(snapshot.selectedZoneId == "group")
+  }
+
+  @Test("ungrouping follows the group's main output, not the first room by name")
+  func followsMainOutputOutOfGroup() {
+    let split = ApiStatePayload(
+      state: .sync,
+      zones: [
+        ZoneDescription(zoneId: "sitting-room", displayName: "Big Sitting Room"),
+        ZoneDescription(zoneId: "conservatory", displayName: "Conservatory"),
+        ZoneDescription(zoneId: "kitchen", displayName: "Kitchen"),
+      ],
+      outputs: [
+        OutputDescription(displayName: "Big Sitting Room", zoneId: "sitting-room", outputId: "sitting-out"),
+        OutputDescription(displayName: "Kitchen", zoneId: "kitchen", outputId: "kitchen-out"),
+      ]
+    )
+    let snapshot = ZoneSelection.reconcile(
+      current: [], selectedZoneId: "group", state: split,
+      followOutputs: ["kitchen-out", "sitting-out"]
+    )
+    #expect(snapshot.selectedZoneId == "kitchen")
+  }
+
+  @Test("the room being grouped is sent first so Roon keeps it as the main output")
+  func groupKeepsMainFirst() {
+    let plan = ZoneSelection.groupingPlan(
+      main: "sitting-out", current: ["sitting-out"], pending: ["kitchen-out", "sitting-out"]
+    )
+    #expect(plan.group == ["sitting-out", "kitchen-out"])
+    #expect(plan.ungroup.isEmpty)
+  }
+
+  @Test("switching one room off ungroups only that room")
+  func ungroupOnlyRemoved() {
+    let plan = ZoneSelection.groupingPlan(
+      main: "sitting-out",
+      current: ["sitting-out", "kitchen-out", "snug-out"],
+      pending: ["sitting-out", "snug-out"]
+    )
+    #expect(plan.ungroup == ["kitchen-out"])
+    #expect(plan.group.isEmpty)
+  }
 }
