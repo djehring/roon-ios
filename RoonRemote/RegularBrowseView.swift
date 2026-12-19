@@ -232,7 +232,11 @@ struct RegularBrowseView: View {
 
   private func coverCard(_ child: BrowseNode, playIndicator: Bool) -> some View {
     VStack(alignment: .leading, spacing: 10) {
-      BrowseArtwork(item: child, presentation: presentation)
+      BrowseArtwork(
+        item: child,
+        presentation: presentation,
+        fallbackImageKey: page.fallbackImageKey(hierarchy: hierarchy, itemKey: itemKey)
+      )
         .aspectRatio(presentation == .library ? 4 / 3 : 1, contentMode: .fit)
         .overlay(alignment: .bottomTrailing) {
           if playIndicator && !(presentation == .genres && child.isPlayGenre) {

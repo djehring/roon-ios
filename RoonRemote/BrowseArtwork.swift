@@ -64,10 +64,12 @@ struct BrowseArtwork: View {
   let item: BrowseNode
   let presentation: BrowsePage.Presentation
   var thumbnail = false
+  /// The album or playlist cover, for tracks that have no image of their own.
+  var fallbackImageKey: String? = nil
 
   var body: some View {
     let pixels = thumbnail ? ArtworkCache.thumbnailPixels : ArtworkCache.gridPixels
-    let data = store.imageData(for: item.imageKey, pixels: pixels)
+    let data = store.imageData(for: item.imageKey ?? fallbackImageKey, pixels: pixels)
     let corner: CGFloat = thumbnail ? 6 : 12
     let image = data.flatMap { UIImage(data: $0) }
     Group {
