@@ -1,6 +1,16 @@
 import Foundation
 
 enum ZoneSelection {
+  /// Zone updates arrive every second while music plays. Keep the switches
+  /// the listener is editing until Roon reports a different group.
+  static func group(
+    incoming: Set<String>,
+    current: Set<String>,
+    pending: Set<String>
+  ) -> (current: Set<String>, pending: Set<String>) {
+    incoming == current ? (current, pending) : (incoming, incoming)
+  }
+
   struct Snapshot {
     var zones: [Zone]
     var selectedZoneId: String

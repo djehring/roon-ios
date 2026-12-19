@@ -80,4 +80,22 @@ struct ZoneSelectionTests {
     )
     #expect(restored.selectedZoneId == "office")
   }
+
+  @Test("a playing zone update keeps grouping switches being edited")
+  func groupEditSurvivesZoneUpdate() {
+    let group = ZoneSelection.group(
+      incoming: ["sitting-room"], current: ["sitting-room"], pending: ["sitting-room", "kitchen"]
+    )
+    #expect(group.pending == ["sitting-room", "kitchen"])
+    #expect(group.current == ["sitting-room"])
+  }
+
+  @Test("a group change from Roon replaces the switches")
+  func groupChangeFromRoon() {
+    let group = ZoneSelection.group(
+      incoming: ["sitting-room", "kitchen"], current: ["sitting-room"], pending: ["sitting-room"]
+    )
+    #expect(group.pending == ["sitting-room", "kitchen"])
+    #expect(group.current == ["sitting-room", "kitchen"])
+  }
 }
