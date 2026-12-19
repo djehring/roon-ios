@@ -1801,7 +1801,8 @@ final class MockStore {
       return BrowsePage(
         title: loaded.list.title,
         items: nodes,
-        musicSource: isCollection ? musicPath : nil
+        musicSource: isCollection ? musicPath : nil,
+        imageKey: loaded.list.imageKey ?? list.imageKey
       )
     } catch {
       return BrowsePage(title: "Couldn't load", items: [], errorMessage: error.localizedDescription)

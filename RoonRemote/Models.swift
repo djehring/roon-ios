@@ -56,6 +56,8 @@ struct BrowsePage: Hashable {
   var items: [BrowseNode]
   var musicSource: CinemaMusicPath? = nil
   var errorMessage: String? = nil
+  /// Roon puts an album's or playlist's cover on the list, not on its tracks.
+  var imageKey: String? = nil
 
   enum Presentation {
     case explore, library, genres, people, media
@@ -94,6 +96,14 @@ struct BrowsePage: Hashable {
   /// Collection controls also have action_list hints, just like track rows.
   var isMusicCollection: Bool {
     items.contains { $0.isCollectionControl }
+  }
+
+  /// The image to show for a row that has none of its own: a track or Play
+  /// Album shows the collection's cover rather than a made-up sleeve.
+  func fallbackImageKey(hierarchy: String, itemKey: String?) -> String? {
+    let collection = isMusicCollection
+      || (["playlists", "albums"].contains(hierarchy) && itemKey != nil)
+    return collection ? imageKey : nil
   }
 
   func tracksFrom(_ track: BrowseNode, hierarchy: String, parentKey: String?) -> [BrowseNode] {

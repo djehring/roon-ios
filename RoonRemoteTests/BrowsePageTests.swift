@@ -247,3 +247,31 @@ struct BrowseSearchTests {
     #expect(first != second)
   }
 }
+
+@Suite("Collection artwork")
+struct CollectionArtworkTests {
+  private func node(_ title: String, hint: String) -> BrowseNode {
+    BrowseNode(
+      id: title, title: title, symbol: "music.note", actions: [], isPrompt: false,
+      children: [], itemKey: title, hierarchy: "browse", hint: hint
+    )
+  }
+
+  @Test func albumTracksUseTheAlbumCover() {
+    let page = BrowsePage(
+      title: "Call Me Irresponsible",
+      items: [node("Play Album", hint: "action_list"), node("1. The Best Is Yet to Come", hint: "action_list")],
+      imageKey: "album-cover"
+    )
+    #expect(page.fallbackImageKey(hierarchy: "browse", itemKey: "album") == "album-cover")
+  }
+
+  @Test func otherListsKeepTheirOwnArtwork() {
+    let page = BrowsePage(
+      title: "Jazz",
+      items: [node("Play Genre", hint: "action_list"), node("Bebop", hint: "list")],
+      imageKey: "genre-image"
+    )
+    #expect(page.fallbackImageKey(hierarchy: "browse", itemKey: "jazz") == nil)
+  }
+}

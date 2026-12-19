@@ -429,7 +429,8 @@ struct BrowseListView: View {
       BrowseArtwork(
         item: child,
         presentation: page.presentation(hierarchy: hierarchy, itemKey: itemKey, openChild: openChild),
-        thumbnail: true
+        thumbnail: true,
+        fallbackImageKey: page.fallbackImageKey(hierarchy: hierarchy, itemKey: itemKey)
       )
       .frame(width: 48, height: 48)
       VStack(alignment: .leading, spacing: 2) {
