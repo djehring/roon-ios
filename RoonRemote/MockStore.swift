@@ -634,7 +634,6 @@ final class MockStore {
           ])
         }
       }
-      groupedOutputIds = desired
       showZonePanel = false
     }
   }
@@ -2395,8 +2394,13 @@ final class MockStore {
         isPlaying = incomingPlaying
       }
       outputs = payload.outputs.map(Self.output(from:))
-      groupedOutputIds = Set(payload.outputs.map(\.outputId))
-      pendingGroupIds = groupedOutputIds
+      let group = ZoneSelection.group(
+        incoming: Set(payload.outputs.map(\.outputId)),
+        current: groupedOutputIds,
+        pending: pendingGroupIds
+      )
+      groupedOutputIds = group.current
+      pendingGroupIds = group.pending
       loadCurrentArtwork(track?.imageKey)
     }
     publishWatchSnapshot()
