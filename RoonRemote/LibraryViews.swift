@@ -292,7 +292,12 @@ struct BrowseListView: View {
     }
     .safeAreaInset(edge: .top) {
       if let source = page.musicSource {
-        CreateCinemaFromMusicButton(path: source, title: page.title).padding(12).background(Palette.background)
+        // Full width, and kept out of the nav bar: a default `.background` extends up through
+        // the safe area and paints over the large title.
+        CreateCinemaFromMusicButton(path: source, title: page.title)
+          .padding(12)
+          .frame(maxWidth: .infinity)
+          .background(Palette.background, ignoresSafeAreaEdges: [])
       }
     }
     .safeAreaInset(edge: .bottom) {
@@ -441,6 +446,8 @@ struct BrowseListView: View {
             .foregroundStyle(Palette.secondary)
         }
       }
+      // Button labels centre wrapped text by default.
+      .multilineTextAlignment(.leading)
       Spacer(minLength: 0)
       if showPlay {
         Image(systemName: "play.circle.fill")

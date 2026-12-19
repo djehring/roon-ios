@@ -109,7 +109,12 @@ struct RegularBrowseView: View {
     }
     .safeAreaInset(edge: .top) {
       if let source = page.musicSource {
-        CreateCinemaFromMusicButton(path: source, title: page.title).padding(12).background(Palette.background)
+        // Full width, and kept out of the nav bar: a default `.background` extends up through
+        // the safe area and paints over the large title.
+        CreateCinemaFromMusicButton(path: source, title: page.title)
+          .padding(12)
+          .frame(maxWidth: .infinity)
+          .background(Palette.background, ignoresSafeAreaEdges: [])
       }
     }
     .safeAreaInset(edge: .bottom) {
@@ -268,6 +273,7 @@ struct RegularBrowseView: View {
           .lineLimit(2)
       }
     }
+    .multilineTextAlignment(.leading)
   }
 
   private func searchField(_ child: BrowseNode) -> some View {
