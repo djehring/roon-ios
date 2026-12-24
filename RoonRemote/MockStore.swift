@@ -998,6 +998,12 @@ final class MockStore {
         itemKey: itemKey,
         input: input
       )
+      // Follow the single version in this session so its key stays valid.
+      if hierarchy == "search", input == nil, childTitled == nil, let itemKey,
+         let album = self.cinemaBrowsePaths["search|\(itemKey)"],
+         let key = page.singleAlbumKey(for: album), key != itemKey {
+        return await self.performLoadLibrary(hierarchy: hierarchy, itemKey: key, input: nil)
+      }
       guard let childTitled, let key = page.itemKey(forChildTitled: childTitled) else {
         return LibraryIndex.alphabetizedPlaylists(page, hierarchy: hierarchy, itemKey: itemKey)
       }
