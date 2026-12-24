@@ -136,23 +136,66 @@ struct CatalogueResult: Identifiable, Codable {
   let canShuffle: Bool
   var releases: [CatalogueRelease]
   var enriched = false
-  private struct LoadedAlbum: Codable {
+  struct LoadedAlbum: Codable {
     let path: CinemaMusicPath
     let tracks: [CapsuleTrack]
+    var resolvedPath: CinemaMusicPath?
+    var playbackPath: CinemaMusicPath { resolvedPath ?? path }
+
+    @MainActor
+    static func load(_ path: CinemaMusicPath,
+                     importTracks: (CinemaMusicPath) async throws -> [CapsuleTrack],
+                     browse: (CinemaMusicPath) async throws -> CinemaMusicPage) async throws -> Self {
+      func read(_ source: CinemaMusicPath) async throws -> Self {
+        try Task.checkCancellation()
+        let tracks = try await importTracks(source)
+        guard !tracks.isEmpty, tracks.allSatisfy({ $0.roonPath != nil }) else {
+          throw RoonAPIError.browseAction("This edition is unavailable. Choose another release.")
+        }
+        return Self(path: path, tracks: tracks, resolvedPath: source == path ? nil : source)
+      }
+
+      do {
+        return try await read(path)
+      } catch let error as RoonAPIError {
+        switch error {
+        case .httpStatus(400, _), .browseAction: break
+        default: throw error
+        }
+        // An artist search can lose a release between displaying the grid and
+        // reopening it. Search by title, requiring one unambiguous edition.
+        try Task.checkCancellation()
+        guard path.hierarchy == "search", let album = path.steps.last,
+              let cover = album.imageKey, !cover.isEmpty,
+              let credit = album.subtitle, !credit.isEmpty else { throw error }
+        let query = ArtistCredits.searchQuery(album.title)
+        guard query != path.query else { throw error }
+        let root = try await browse(CinemaMusicPath(hierarchy: "search", query: query))
+        guard let albums = root.items.first(where: { $0.kind == "list" && $0.title == "Albums" })
+        else { throw error }
+        try Task.checkCancellation()
+        let page = try await browse(albums.path)
+        let matches = page.items.filter {
+          $0.kind == "list" && $0.imageKey == cover && $0.title == album.title && $0.subtitle == credit
+        }
+        guard matches.count == 1, let match = matches.first else { throw error }
+        return try await read(match.path)
+      }
+    }
   }
   private var loadedAlbums: [LoadedAlbum] = []
   var count: Int { releases.reduce(0) { $0 + $1.editions.count } }
   var lookupName: String? { artist ?? releases.first?.first.credits.first }
 
-  func cachedTracks(for path: CinemaMusicPath) -> [CapsuleTrack]? {
-    loadedAlbums.first { $0.path == path }?.tracks
+  func cachedAlbum(for path: CinemaMusicPath) -> LoadedAlbum? {
+    loadedAlbums.first { $0.path == path }
   }
 
-  mutating func cacheTracks(_ tracks: [CapsuleTrack], for path: CinemaMusicPath) {
+  mutating func cacheAlbum(_ album: LoadedAlbum) {
     // An artist can have hundreds of editions. Keep the full grid but only
     // the last ten track lists loaded from it.
-    loadedAlbums.removeAll { $0.path == path }
-    loadedAlbums = [LoadedAlbum(path: path, tracks: tracks)] + loadedAlbums.prefix(9)
+    loadedAlbums.removeAll { $0.path == album.path }
+    loadedAlbums = [album] + loadedAlbums.prefix(9)
   }
 
   init(artist: String?, portrait: String?, canShuffle: Bool, editions: [CatalogueEdition]) {
@@ -335,10 +378,10 @@ final class CatalogueStore {
     updateCatalogue(updated)
   }
 
-  func rememberAlbum(_ tracks: [CapsuleTrack], path: CinemaMusicPath, resultID: UUID) {
-    guard var updated = result, updated.id == resultID, !tracks.isEmpty,
-          tracks.allSatisfy({ $0.roonPath != nil }) else { return }
-    updated.cacheTracks(tracks, for: path)
+  func rememberAlbum(_ album: CatalogueResult.LoadedAlbum, resultID: UUID) {
+    guard var updated = result, updated.id == resultID, !album.tracks.isEmpty,
+          album.tracks.allSatisfy({ $0.roonPath != nil }) else { return }
+    updated.cacheAlbum(album)
     updateCatalogue(updated)
   }
 
