@@ -100,6 +100,27 @@ struct ArtistDiscographyTests {
     #expect(page.errorMessage?.contains("Miles Davis") == true)
   }
 
+  @Test func skipsOnlyTheDuplicateAlbumInAnArtistDiscography() {
+    let title = "A Collection of Favourite Christmas Carols"
+    let path = CinemaMusicPath(hierarchy: "search", query: "Lewis Ross", steps: [
+      CinemaMusicStep(title: "Albums", index: 1), CinemaMusicStep(title: title, index: 0)
+    ])
+    let album = node(title, key: "version")
+    var page = BrowsePage(title: title, items: [album])
+    #expect(page.singleAlbumKey(for: path) == "version")
+    page.items.append(node(title, key: "alternate"))
+    #expect(page.singleAlbumKey(for: path) == nil)
+    page.items = [node("Colder Days", key: "different")]
+    #expect(page.singleAlbumKey(for: path) == nil)
+    for hint in ["action_list", "action"] {
+      page.items = [node(title, key: "track", hint: hint)]
+      #expect(page.singleAlbumKey(for: path) == nil)
+    }
+    page.items = [album]
+    page.items[0].isPrompt = true
+    #expect(page.singleAlbumKey(for: path) == nil)
+  }
+
   @Test func preservesLoadErrors() async throws {
     let artist = try #require(ArtistDiscography("Miles Davis"))
     let page = await artist.load { _, _ in

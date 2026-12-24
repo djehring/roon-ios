@@ -93,6 +93,17 @@ struct BrowsePage: Hashable {
     items.first { $0.title == title }?.itemKey
   }
 
+  /// Roon sometimes wraps a search album in a version picker with just
+  /// the same album. Never follow an action, prompt, or a choice of editions.
+  func singleAlbumKey(for album: CinemaMusicPath) -> String? {
+    guard album.hierarchy == "search", let selected = album.steps.last,
+          errorMessage == nil, musicSource == nil, items.count == 1,
+          let row = items.first, row.hint == "list", !row.isPrompt,
+          !row.isCollectionControl, row.listedTitle == RoonDisplayText.format(selected.title)
+    else { return nil }
+    return row.itemKey
+  }
+
   /// Collection controls also have action_list hints, just like track rows.
   var isMusicCollection: Bool {
     items.contains { $0.isCollectionControl }

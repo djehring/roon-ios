@@ -70,6 +70,10 @@ final class RoonAPIClient: CinemaClient, HistoryClient, @unchecked Sendable {
     discovery.waitsForConnectivity = false
     discovery.httpMaximumConnectionsPerHost = 2
     discoverySession = URLSession(configuration: discovery)
+    #if DEBUG
+    // Live room events would replace the demo artist and playback state.
+    if ProcessInfo.processInfo.arguments.contains("-roon-demo-store") { return }
+    #endif
     if let savedHost = KeychainStore.get(Self.hostAccount),
        let savedPort = KeychainStore.get(Self.portAccount).flatMap(Int.init)
     {

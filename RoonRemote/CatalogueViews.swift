@@ -181,13 +181,14 @@ struct CatalogueAlbumView: View {
   let release: CatalogueRelease
   @Environment(MockStore.self) private var store
   @State private var edition = 0
-  @State private var loaded: CinemaMusicPath?
-  @State private var tracks: [CapsuleTrack] = []
+  @State private var loaded: CatalogueResult.LoadedAlbum?
   @State private var error: String?
   @State private var retry = 0
   private var item: CatalogueEdition { release.editions[edition] }
 
   var body: some View {
+    let album = loaded?.path == item.id ? loaded : nil
+    let playbackPath = album?.playbackPath ?? item.id
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         if release.editions.count > 1 {
@@ -196,26 +197,32 @@ struct CatalogueAlbumView: View {
           }.pickerStyle(.segmented)
         }
         HStack(spacing: 16) {
-          CoverArt(title: item.title, image: store.imageData(for: item.imageKey, pixels: ArtworkCache.heroPixels))
-            .aspectRatio(1, contentMode: .fit).containerRelativeFrame(.horizontal) { length, _ in min(240, length * 0.34) }
+          // Keep the header size independent of the downloaded artwork's aspect ratio.
+          Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .containerRelativeFrame(.horizontal) { length, _ in min(240, length * 0.34) }
+            .overlay {
+              CoverArt(title: item.title, image: store.imageData(for: item.imageKey, pixels: ArtworkCache.heroPixels))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
           VStack(alignment: .leading, spacing: 6) {
             Text(release.single ? "SINGLE / EP" : "ALBUM").font(.caption2.bold()).tracking(1.5).foregroundStyle(Palette.accent)
             Text(item.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
             Text(item.credit).font(.subheadline).foregroundStyle(Palette.accent)
-            Text([release.year.map(String.init), loaded == item.id ? (tracks.count == 1 ? "1 track" : "\(tracks.count) tracks") : nil]
+            Text([release.year.map(String.init), album.map { $0.tracks.count == 1 ? "1 track" : "\($0.tracks.count) tracks" }]
               .compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Palette.secondary)
           }
         }
-        if loaded == item.id {
-          HStack {
-            Button { store.playHistory(path: item.id, action: "Play Now") } label: {
-              Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).foregroundStyle(Palette.onAccent)
-            Button { store.playHistory(path: item.id, action: "Queue") } label: {
-              Label("Queue", systemImage: "text.badge.plus").frame(maxWidth: .infinity)
-            }.buttonStyle(.bordered)
-          }.font(.headline).controlSize(.large).buttonBorderShape(.capsule)
-            .disabled(store.browsePlayback.isRunning)
+        HStack {
+          Button { store.playHistory(path: playbackPath, action: "Play Now") } label: {
+            Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+          }.buttonStyle(.borderedProminent).foregroundStyle(Palette.onAccent)
+          Button { store.playHistory(path: playbackPath, action: "Queue") } label: {
+            Label("Queue", systemImage: "text.badge.plus").frame(maxWidth: .infinity)
+          }.buttonStyle(.bordered)
+        }.font(.headline).controlSize(.large).buttonBorderShape(.capsule)
+          .disabled(store.browsePlayback.isRunning)
+        if let tracks = album?.tracks {
           HStack {
             Text("Tracks").font(.title3.bold())
             Spacer()
@@ -223,11 +230,11 @@ struct CatalogueAlbumView: View {
           }
           LazyVStack(spacing: 0) {
             ForEach(tracks.indices, id: \.self) { index in
-              SearchAlbumTrackRow(tracks: tracks, index: index, album: item.id)
+              SearchAlbumTrackRow(tracks: tracks, index: index, album: playbackPath)
               Divider()
             }
           }
-          CreateCinemaFromMusicButton(path: item.id, title: item.title).frame(maxWidth: .infinity)
+          CreateCinemaFromMusicButton(path: playbackPath, title: item.title).frame(maxWidth: .infinity)
         } else if let error {
           Text(error).foregroundStyle(Palette.secondary)
           Button("Try again") { retry += 1 }
@@ -245,11 +252,7 @@ struct CatalogueAlbumView: View {
     do {
       let response = try await store.loadSearchAlbum(path)
       guard !Task.isCancelled, path == item.id else { return }
-      guard !response.isEmpty, response.allSatisfy({ $0.roonPath != nil }) else {
-        throw RoonAPIError.browseAction("This edition is unavailable. Choose another release.")
-      }
-      tracks = response
-      loaded = path
+      loaded = response
     } catch {
       if !Task.isCancelled && path == item.id { self.error = error.localizedDescription }
     }

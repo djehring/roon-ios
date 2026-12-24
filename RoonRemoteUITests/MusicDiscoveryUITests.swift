@@ -16,6 +16,10 @@ final class MusicDiscoveryUITests: XCTestCase {
     XCTAssertFalse(app.buttons["Queue Blue in Green"].exists)
     album.tap()
     XCTAssertTrue(app.buttons["Queue Blue in Green"].waitForExistence(timeout: 5))
+    // These must be on screen without scrolling past the cover.
+    XCTAssertTrue(app.buttons["Play"].firstMatch.isHittable)
+    XCTAssertTrue(app.buttons["Queue"].firstMatch.isHittable)
+    XCTAssertTrue(app.buttons["1. So What"].isHittable)
     app.buttons["3. Blue in Green"].tap()
     assertTrackMenu(app)
     app.buttons["Add to Queue"].tap()

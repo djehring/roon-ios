@@ -18,7 +18,13 @@ singles. The number shown counts Roon entries, including editions, and is
 limited to what Roon returns. It is not a complete worldwide discography.
 
 An exact album hit opens the album. Track lists are requested only when an
-album is opened. Tap a track title in either album view to choose Play From
+album is opened. Play and Queue are available while the tracks load and if
+loading fails. If Roon can no longer open a release from the original search,
+the app searches by album title and retries only when exactly one result has
+the same title, credit and cover key. The recovered path is saved with the
+track list for playback and Cinema.
+
+Tap a track title in either album view to choose Play From
 Here, Play This Track, Play Next or Add to Queue. The + button adds the track
 to the end of the queue immediately. Play From Here uses the bridge’s album
 action for a flat track list. For grouped works or discs it plays the selected

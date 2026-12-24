@@ -998,6 +998,12 @@ final class MockStore {
         itemKey: itemKey,
         input: input
       )
+      // Follow the single version in this session so its key stays valid.
+      if hierarchy == "search", input == nil, childTitled == nil, let itemKey,
+         let album = self.cinemaBrowsePaths["search|\(itemKey)"],
+         let key = page.singleAlbumKey(for: album), key != itemKey {
+        return await self.performLoadLibrary(hierarchy: hierarchy, itemKey: key, input: nil)
+      }
       guard let childTitled, let key = page.itemKey(forChildTitled: childTitled) else {
         return LibraryIndex.alphabetizedPlaylists(page, hierarchy: hierarchy, itemKey: itemKey)
       }
@@ -1426,24 +1432,29 @@ final class MockStore {
   }
 
   #if os(iOS)
-  func loadSearchAlbum(_ path: CinemaMusicPath) async throws -> [CapsuleTrack] {
-    if let saved = catalogue.result?.cachedTracks(for: path) { return saved }
+  func loadSearchAlbum(_ path: CinemaMusicPath) async throws -> CatalogueResult.LoadedAlbum {
+    if let saved = catalogue.result?.cachedAlbum(for: path) { return saved }
     let resultID = catalogue.result?.id
     #if DEBUG
     if Self.wantsDemoContent {
       let titles = ["So What", "Freddie Freeloader", "Blue in Green", "All Blues", "Flamenco Sketches"]
-      return titles.enumerated().map { index, title in
+      let tracks = titles.enumerated().map { index, title in
         var track = path
         track.steps.append(CinemaMusicStep(title: title, index: index))
         return CapsuleTrack(artist: "Miles Davis", track: title, album: "Kind of Blue", roonPath: track)
       }
+      return .init(path: path, tracks: tracks)
     }
     #endif
-    let tracks = try await client.importCinemaMusic(path, zoneId: nil)
-    if let resultID, !Task.isCancelled {
-      catalogue.rememberAlbum(tracks, path: path, resultID: resultID)
+    let album = try await CatalogueResult.LoadedAlbum.load(path) {
+      try await client.importCinemaMusic($0, zoneId: nil)
+    } browse: {
+      try await client.browseCinemaMusic($0, zoneId: selectedZoneId)
     }
-    return tracks
+    if let resultID, !Task.isCancelled {
+      catalogue.rememberAlbum(album, resultID: resultID)
+    }
+    return album
   }
 
   func performSearchTrackAction(

@@ -115,6 +115,43 @@ struct RecentMusicSearchTests {
     }
   }
 
+  @Test(arguments: [0, 1, 2])
+  func missingArtistAlbumRequiresOneMatchingEdition(matches: Int) async throws {
+    let root = CinemaMusicPath(hierarchy: "search", query: "Sonatas")
+    var section = root
+    section.steps.append(CinemaMusicStep(title: "Albums", index: 2))
+    let albums = CinemaMusicItem(title: "Albums", kind: "list", path: section)
+    var fresh = section
+    fresh.steps.append(try #require(albumPath.steps.last))
+    let exact = CinemaMusicItem(title: "Sonatas", subtitle: "[[42|Pianist]]", imageKey: "cover",
+      kind: "list", path: fresh)
+    var other = exact
+    other.imageKey = "remaster"
+    var imports: [CinemaMusicPath] = []
+    do {
+      let loaded = try await CatalogueResult.LoadedAlbum.load(albumPath) { path in
+        imports.append(path)
+        if path == albumPath { return [] }
+        var track = path
+        track.steps.append(CinemaMusicStep(title: "Adagio", index: 1))
+        return [CapsuleTrack(artist: "Pianist", track: "Adagio", album: "Sonatas", roonPath: track)]
+      } browse: { path in
+        #expect(path == root || path == section)
+        return CinemaMusicPage(title: "Search", kind: "list", path: path,
+          items: path == root ? [albums] : [other] + Array(repeating: exact, count: matches))
+      }
+      #expect(matches == 1)
+      #expect(imports == [albumPath, fresh])
+      #expect(loaded.path == albumPath)
+      #expect(loaded.playbackPath == fresh)
+      #expect(SearchTrackAction.fromHere.requests(tracks: loaded.tracks, index: 0,
+        album: loaded.playbackPath).first?.action == .fromHere)
+    } catch RoonAPIError.browseAction {
+      #expect(matches != 1)
+      #expect(imports == [albumPath])
+    }
+  }
+
   @Test func catalogueRetainsEditionsAndTracksLoadedAfterTheSearch() async throws {
     let row = BrowseNode(id: "row", title: album.title, subtitle: album.artist, symbol: "music.note",
       actions: [], isPrompt: false, children: [], itemKey: "temporary", imageKey: "cover",
@@ -124,7 +161,9 @@ struct RecentMusicSearchTests {
     let store = CatalogueStore(defaults: nil)
     store.remember(query, mode: .auto, results: .catalogue(result))
     store.show(result, key: query)
-    store.rememberAlbum(album.tracks, path: albumPath, resultID: result.id)
+    var resolved = albumPath
+    resolved.query = "Sonatas"
+    store.rememberAlbum(.init(path: albumPath, tracks: album.tracks, resolvedPath: resolved), resultID: result.id)
     store.result = nil
     let entry = try #require(store.recent.first)
     let saved = try #require(await store.reopen(entry))
@@ -133,15 +172,16 @@ struct RecentMusicSearchTests {
     guard case let .catalogue(restored) = try JSONDecoder().decode(RecentMusicSearch.Results.self, from: data)
     else { Issue.record("Missing catalogue"); return }
     #expect(restored.releases.first?.first.id == albumPath)
-    #expect(restored.cachedTracks(for: albumPath) == album.tracks)
+    #expect(restored.cachedAlbum(for: albumPath)?.tracks == album.tracks)
+    #expect(restored.cachedAlbum(for: albumPath)?.playbackPath == resolved)
     var catalogue = restored
     for index in 1...10 {
       var another = albumPath
       another.steps.append(CinemaMusicStep(title: "Edition", index: index))
-      catalogue.cacheTracks(album.tracks, for: another)
-      #expect(catalogue.cachedTracks(for: another) == album.tracks)
+      catalogue.cacheAlbum(.init(path: another, tracks: album.tracks))
+      #expect(catalogue.cachedAlbum(for: another)?.tracks == album.tracks)
     }
-    #expect(catalogue.cachedTracks(for: albumPath) == nil)
+    #expect(catalogue.cachedAlbum(for: albumPath)?.tracks == nil)
   }
 
   @Test(arguments: [false, true])
