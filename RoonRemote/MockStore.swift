@@ -64,6 +64,7 @@ final class MockStore {
       aiError = nil
     }
   }
+  @ObservationIgnored private var discoveryPlayback: DiscoveryPlaybackConfirmation?
   var aiPlaying = false
   var aiSearchContext: CapsuleSearchContext?
   var cinema = CapsuleLibrary()
@@ -807,11 +808,16 @@ final class MockStore {
     #else
     let restored = false
     #endif
-    let requestedAt = Date()
+    let originTab = selectedTab
+    let confirmation = DiscoveryPlaybackConfirmation(zoneId: zone.id)
+    discoveryPlayback = confirmation
     aiPlaying = true
     aiError = nil
     Task {
-      defer { aiPlaying = false }
+      defer {
+        discoveryPlayback = nil
+        aiPlaying = false
+      }
       do {
         let playback = try await MusicDiscoveryPlayback.play(playable, workOnly: workOnly, restored: restored) {
           try await client.playDiscovery(ids: playable.map(\.id), zoneId: zone.id, workOnly: workOnly)
@@ -826,10 +832,14 @@ final class MockStore {
           return try await client.playSavedDiscoveryTracks(zoneId: zone.id, tracks: tracks)
         }
         guard siriMusicBridgeScope == scope else { throw SiriMusicError.expiredSelection }
-        resumeSync()
-        try await confirmSiriPlayback(zone: zone, tracks: playback.tracks.map(\.suggestedTrack), requestedAt: requestedAt)
-        // Keep navigation aligned with the room the user is currently viewing.
-        if selectedZoneId == zone.id { selectedTab = .nowPlaying }
+        let album = !workOnly && playable.count == 1 && playable[0].isAlbum ? playable[0] : nil
+        let confirmed = try await confirmation.wait(for: playback.tracks, album: album) {
+          self.resumeSync()
+        }
+        guard siriMusicBridgeScope == scope, selectedZoneId == zone.id,
+              selectedTab == originTab, session == .main else { return }
+        guard confirmed else { throw SiriMusicError.playbackNotConfirmed(zone.name) }
+        selectedTab = .nowPlaying
       } catch {
         guard siriMusicBridgeScope == scope else { return }
         aiError = error.localizedDescription
@@ -2379,6 +2389,8 @@ final class MockStore {
     expirePinnedTrackIfNeeded()
     let incoming = Self.track(from: payload.nowPlaying)
     let playback = PlaybackState(rawValue: payload.state) ?? .stopped
+    discoveryPlayback?.observe(zoneId: payload.zoneId, state: playback, track: incoming,
+                               omitted: payload.nowPlaying == .omitted)
     #if os(iOS)
     // Only the bridge can confirm a play, before any pinned or retained UI track.
     searchPlayback?.observe(zoneId: payload.zoneId, state: playback, track: incoming)

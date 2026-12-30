@@ -125,10 +125,58 @@ struct MusicDiscoveryPlayback: Decodable {
   }
 }
 
-extension CapsuleTrack {
-  var suggestedTrack: SuggestedTrack {
-    SuggestedTrack(id: entryId ?? "\(artist)|\(album)|\(track)",
-      title: RoonDisplayText.format(track), artist: RoonDisplayText.format(artist),
-      album: RoonDisplayText.format(album), corrected: false)
+/// Listen before sending Play. The event stream and the HTTP acknowledgement
+/// can arrive in either order, and a reconnect can interrupt the first update.
+@MainActor
+final class DiscoveryPlaybackConfirmation {
+  private let zoneId: String
+  private var current: Track?
+  private let updates = AsyncStream<Track?>.makeStream(bufferingPolicy: .bufferingNewest(1))
+
+  init(zoneId: String) {
+    self.zoneId = zoneId
+  }
+
+  func observe(zoneId: String, state: PlaybackState, track: Track?, omitted: Bool) {
+    guard zoneId == self.zoneId else { return }
+    if !omitted || state == .stopped { current = track }
+    updates.continuation.yield(state == .playing ? current : nil)
+  }
+
+  func wait(for tracks: [CapsuleTrack], album: MusicDiscoveryResult?,
+            refreshAfter: Duration = .seconds(2), timeoutAfterRefresh: Duration = .seconds(20),
+            refresh: @escaping @MainActor () -> Void) async throws -> Bool {
+    let timer = Task {
+      try await Task.sleep(for: refreshAfter)
+      refresh()
+      try await Task.sleep(for: timeoutAfterRefresh)
+      updates.continuation.finish()
+    }
+    defer { timer.cancel() }
+    for await update in updates.stream {
+      try Task.checkCancellation()
+      guard let playing = update else { continue }
+      if Self.matches(playing, tracks: tracks, album: album) { return true }
+    }
+    try Task.checkCancellation()
+    return false
+  }
+
+  private static func matches(_ playing: Track, tracks: [CapsuleTrack], album: MusicDiscoveryResult?) -> Bool {
+    // Classical movements can have different titles and composer credits in
+    // transport. Only a whole-album request may match on release alone.
+    let cover = playing.imageKey.flatMap { $0.isEmpty ? nil : $0 }
+    let sameCover = cover.map { key in
+      album?.imageKey == key || tracks.contains { $0.imageKey == key }
+    } ?? false
+    if let album, RoonVoiceMatch.titlesMatch(playing.album, album.album.isEmpty ? album.title : album.album),
+       sameCover || RoonVoiceMatch.titlesMatch(playing.artist, album.artist) {
+      return true
+    }
+    return tracks.contains { selected in
+      guard RoonVoiceMatch.titlesMatch(playing.title, selected.track) else { return false }
+      if let cover, selected.imageKey == cover || album?.imageKey == cover { return true }
+      return AISearchPlayback.artistsAlign(selected.artist, playing.artist)
+    }
   }
 }

@@ -15,6 +15,63 @@ struct MusicDiscoveryTests {
       album: "Elgar", available: true, tracks: tracks, workTracks: tracks, workTitle: "Enigma Variations")
   }
 
+  private var transport: Track {
+    Track(id: "live", title: "Variation IX: Adagio", artist: "Edward Elgar", album: "Elgar",
+      position: "0:01", remaining: "3:00", progress: 0, imageKey: "cover")
+  }
+
+  @MainActor @Test func albumPlayingBeforeAcknowledgementSurvivesDifferentClassicalCredits() async throws {
+    var selected = album()
+    selected.imageKey = "cover"
+    let confirmation = DiscoveryPlaybackConfirmation(zoneId: "room")
+    confirmation.observe(zoneId: "room", state: .playing, track: transport, omitted: false)
+    let confirmed = try await confirmation.wait(for: selected.tracks, album: selected,
+      refreshAfter: .milliseconds(50), timeoutAfterRefresh: .milliseconds(50)) {
+        Issue.record("Already playing, no reconnect needed")
+      }
+    #expect(confirmed)
+  }
+
+  @MainActor @Test func delayedPlaybackCanConfirmAfterRefreshWithSplitMetadataAndState() async throws {
+    let confirmation = DiscoveryPlaybackConfirmation(zoneId: "room")
+    var track = transport
+    track.title = "Nimrod"
+    track.artist = "Vasily Petrenko"
+    let confirmed = try await confirmation.wait(for: album().tracks, album: nil,
+      refreshAfter: .zero, timeoutAfterRefresh: .seconds(1)) {
+        confirmation.observe(zoneId: "room", state: .loading, track: track, omitted: false)
+        confirmation.observe(zoneId: "room", state: .playing, track: nil, omitted: true)
+      }
+    #expect(confirmed)
+  }
+
+  @MainActor @Test func workNeedsRequestedMovementInPlayingRoom() async throws {
+    var movement = album().tracks[1]
+    movement.imageKey = "cover"
+    var matching = transport
+    matching.title = movement.track
+    let confirmation = DiscoveryPlaybackConfirmation(zoneId: "room")
+    confirmation.observe(zoneId: "room", state: .playing, track: transport, omitted: false)
+    confirmation.observe(zoneId: "elsewhere", state: .playing, track: matching, omitted: false)
+    let confirmed = try await confirmation.wait(for: [movement], album: nil,
+      refreshAfter: .milliseconds(10), timeoutAfterRefresh: .milliseconds(10)) {
+        confirmation.observe(zoneId: "room", state: .paused, track: matching, omitted: false)
+      }
+    #expect(!confirmed)
+  }
+
+  @MainActor @Test func matchingArtworkAloneDoesNotConfirmAnotherAlbum() async throws {
+    var selected = album()
+    selected.imageKey = "cover"
+    var other = transport
+    other.album = "Different release"
+    let confirmation = DiscoveryPlaybackConfirmation(zoneId: "room")
+    confirmation.observe(zoneId: "room", state: .playing, track: other, omitted: false)
+    let confirmed = try await confirmation.wait(for: selected.tracks, album: selected,
+      refreshAfter: .zero, timeoutAfterRefresh: .milliseconds(10)) {}
+    #expect(!confirmed)
+  }
+
   @Test func keepsAlbumAndWorkSeparateAcrossDecoding() throws {
     let expected = album()
     let decoded = try JSONDecoder().decode(MusicDiscoveryResult.self, from: JSONEncoder().encode(expected))
